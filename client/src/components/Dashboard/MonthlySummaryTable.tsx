@@ -17,7 +17,7 @@ import {
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 
 export function MonthlySummaryTable() {
-  const { settings } = useUserSettings();
+  const { settings, loading: settingsLoading } = useUserSettings();
 
   const userCurrency = settings?.defaultCurrency ?? "USD";
   const locale = settings?.locale ?? "en-US";
@@ -27,7 +27,9 @@ export function MonthlySummaryTable() {
   const [selectedYear, setSelectedYear] = useState<string>("");
 
   useEffect(() => {
-    if (!userCurrency) return;
+    // Wait for settings to resolve instead of fetching once with the
+    // fallback currency and again once the real one loads.
+    if (settingsLoading) return;
 
     const fetchData = async () => {
       try {
@@ -46,7 +48,7 @@ export function MonthlySummaryTable() {
     };
 
     fetchData();
-  }, [userCurrency]);
+  }, [userCurrency, settingsLoading]);
 
   const availableYears = useMemo(() => {
     if (!data) return [];

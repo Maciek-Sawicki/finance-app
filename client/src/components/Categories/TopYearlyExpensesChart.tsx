@@ -28,7 +28,7 @@ import type { YearlyCategoryStats } from "@/lib/types";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 
 export function TopYearlyExpensesChart() {
-  const { settings } = useUserSettings();
+  const { settings, loading: settingsLoading } = useUserSettings();
   const userCurrency = settings?.defaultCurrency ?? "PLN";
   const locale = settings?.locale ?? "pl-PL";
 
@@ -37,6 +37,12 @@ export function TopYearlyExpensesChart() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Wait for settings to resolve instead of fetching once with the
+    // fallback currency and again once the real one loads - two requests
+    // per mount, times 6 components on this page, used to blow through the
+    // report-endpoint rate limit.
+    if (settingsLoading) return;
+
     let isMounted = true;
 
     const fetchData = async () => {
@@ -59,7 +65,7 @@ export function TopYearlyExpensesChart() {
     return () => {
       isMounted = false;
     };
-  }, [userCurrency]);
+  }, [userCurrency, settingsLoading]);
 
   const handleYearChange = (year: string) => {
     setSelectedYear(year);

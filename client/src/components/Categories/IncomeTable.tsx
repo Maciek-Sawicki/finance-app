@@ -16,15 +16,21 @@ import {
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 
 export function IncomeTable() {
-  const { settings } = useUserSettings();
+  const { settings, loading: settingsLoading } = useUserSettings();
   const userCurrency = settings?.defaultCurrency ?? "PLN";
   const locale = settings?.locale ?? "pl-PL";
 
   const [data, setData] = useState<MonthlyCategoryStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedYear, setSelectedYear] = useState<string>(""); 
+  const [selectedYear, setSelectedYear] = useState<string>("");
 
   useEffect(() => {
+    // Wait for settings to resolve instead of fetching once with the
+    // fallback currency and again once the real one loads - two requests
+    // per mount, times 6 components on this page, used to blow through the
+    // report-endpoint rate limit.
+    if (settingsLoading) return;
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -41,7 +47,7 @@ export function IncomeTable() {
       }
     };
     fetchData();
-  }, [userCurrency]);
+  }, [userCurrency, settingsLoading]);
 
   const availableYears = useMemo(() => {
     if (!data) return [];

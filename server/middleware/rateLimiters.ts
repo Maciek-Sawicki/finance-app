@@ -25,7 +25,7 @@ export const signUpLimiter = rateLimit({
 // aggregation pipelines plus currency conversions.
 export const reportLimiter = rateLimit({
   windowMs: 30 * 1000,
-  max: 10,
+  max: 100,
   message: { message: 'Too many requests. Please try again in a minute.' },
   standardHeaders: true,
   legacyHeaders: false,
@@ -35,7 +35,7 @@ export const reportLimiter = rateLimit({
 // transactions per request.
 export const importLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 5,
+  max: 10,
   message: { message: 'Too many imports. Please try again in a minute.' },
   standardHeaders: true,
   legacyHeaders: false,

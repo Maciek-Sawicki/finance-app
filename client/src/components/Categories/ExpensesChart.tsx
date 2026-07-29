@@ -41,7 +41,7 @@ const chartColors = [
 const otherColor = "hsl(var(--chart-other))";
 
 export function StackedExpensesChart() {
-  const { settings } = useUserSettings();
+  const { settings, loading: settingsLoading } = useUserSettings();
   const userCurrency = settings?.defaultCurrency ?? "PLN";
   const locale = settings?.locale ?? "pl-PL";
 
@@ -50,6 +50,12 @@ export function StackedExpensesChart() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // Wait for settings to resolve instead of fetching once with the
+    // fallback currency and again once the real one loads - two requests
+    // per mount, times 6 components on this page, used to blow through the
+    // report-endpoint rate limit.
+    if (settingsLoading) return;
+
     const fetchData = async () => {
       try {
         setLoading(true);
@@ -62,7 +68,7 @@ export function StackedExpensesChart() {
       }
     };
     fetchData();
-  }, [userCurrency]);
+  }, [userCurrency, settingsLoading]);
 
   const years = useMemo(() => {
     if (!data) return [];

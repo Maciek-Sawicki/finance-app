@@ -22,16 +22,20 @@ import { useUserSettings } from "@/contexts/UserSettingsContext";
 
 export function AccountsPieChart() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
-  const { settings } = useUserSettings();
+  const { settings, loading: settingsLoading } = useUserSettings();
 
   const userCurrency = settings?.defaultCurrency ?? "USD";
   const locale = settings?.locale ?? "en-US";
 
   useEffect(() => {
+    // Wait for settings to resolve instead of fetching once with the
+    // fallback currency and again once the real one loads.
+    if (settingsLoading) return;
+
     let isMounted = true;
 
     const fetchData = async () => {
-      const data = await AccountsService.getAll(userCurrency); 
+      const data = await AccountsService.getAll(userCurrency);
       if (!isMounted) return;
       setAccounts(data);
     };
@@ -40,7 +44,7 @@ export function AccountsPieChart() {
     return () => {
       isMounted = false;
     };
-  }, [userCurrency]);
+  }, [userCurrency, settingsLoading]);
 
   if (!accounts)
     return (
