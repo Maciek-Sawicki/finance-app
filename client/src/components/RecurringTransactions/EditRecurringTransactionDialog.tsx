@@ -122,7 +122,7 @@ export const EditRecurringTransactionDialog: React.FC<Props> = ({ open, onClose,
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
               <SelectContent>
-                {categories.map(c => (
+                {categories.filter(c => c.type === "income" || c.type === "expense").map(c => (
                   <SelectItem key={c._id} value={c._id}>{c.name}</SelectItem>
                 ))}
               </SelectContent>

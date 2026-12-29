@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import RecurringTransaction, { type RecurringTransactionAttrs } from "../models/recurringTransaction.model.js";
 import { softDeleteUpdate } from "../models/plugins/softDelete.plugin.js";
-import type { Id } from "../types/common.js";
+import type { Id, SessionOption } from "../types/common.js";
 
 export const findByUser = (userId: Id) => RecurringTransaction.find({ userId });
 
@@ -29,3 +29,20 @@ export const toggleActive = async (userId: Id, id: Id) => {
   doc.isActive = !doc.isActive;
   return doc.save();
 };
+
+// Not user-scoped: the cron processes every user's due rules.
+export const findDue = (now: Date) => RecurringTransaction.find({ isActive: true, nextDueDate: { $lte: now } });
+
+// Moves nextDueDate forward only if it still holds the value this run read -
+// a compare-and-swap, so an occurrence another run already handled is
+// skipped instead of booked twice. Returns whether this call won.
+export const advanceNextDueDate = async (id: Id, expected: Date, next: Date, { session }: SessionOption = {}) => {
+  const result = await RecurringTransaction.updateOne(
+    { _id: id, isActive: true, nextDueDate: expected },
+    { $set: { nextDueDate: next } },
+    { session }
+  );
+  return result.modifiedCount === 1;
+};
+
+export const deactivate = (id: Id) => RecurringTransaction.updateOne({ _id: id }, { $set: { isActive: false } });

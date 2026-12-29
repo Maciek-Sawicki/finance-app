@@ -38,6 +38,8 @@ Deleting an account soft-deletes only that account's own legs. The other account
 
 `cron/fetchRatesJob.ts` (exchange rates, every 6h) and `cron/recurringTransactionsJob.ts` (due recurring transactions, every 10 min) both run under `cron/withLock.ts`, a Mongo-native distributed lock (`CronLock` collection, TTL-based). This exists so running multiple server instances doesn't create duplicate recurring transactions or hammer the external rates API — only one instance's tick actually executes per interval; the rest see the lock is held and skip.
 
+`recurringTransactionsJob` itself is a thin wrapper around `recurringTransaction.service.ts`'s `processDue()`, which goes through repositories like the rest of the app. The date math lives in `services/recurringSchedule.ts` as pure functions. Each due occurrence is booked in its own Mongo transaction that writes the Transaction only if it wins a compare-and-swap on the rule's `nextDueDate` (`advanceNextDueDate`). The lock is therefore an optimisation, not what guarantees correctness: overlapping runs, an expired lock or a crash mid-run can't duplicate or lose an occurrence.
+
 ## Auth
 
 Sessions are a JWT in an `httpOnly` cookie, set on sign up/sign in and cleared on sign out (`libs/utils/generateToken.ts`, `POST /auth/signout`). `middleware/authenticate.ts` reads `req.cookies.token` first, falling back to `Authorization: Bearer <token>` if present (kept server-side for compatibility, but the client only ever uses the cookie). The response body from sign up/sign in never contains the raw token — see [`docs/auth.md`](./auth.md).

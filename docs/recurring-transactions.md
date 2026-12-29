@@ -4,7 +4,11 @@ Base path: `/api/recurring-transactions`
 
 See [Authentication](./auth.md) for what 🔒 requires.
 
-Recurring transactions are automatically applied by a cron job (`recurringTransactionsJob`, guarded by a distributed lock so only one server instance runs it) based on `nextDueDate` and `frequency`.
+Recurring transactions are automatically applied by a cron job (`recurringTransactionsJob`, every 10 minutes, guarded by a distributed lock so only one server instance runs it) based on `nextDueDate` and `frequency`:
+
+- Every occurrence due by now is booked, including ones missed while the server was down, each **dated on its own due date** and with the rule's `settled` value.
+- Month-based schedules clamp to the month's length (a rule on the 31st books Feb 28, never skips to March). All date math is in UTC.
+- A rule whose account or category was deleted is switched off (`isActive: false`) instead of failing on every run.
 
 ---
 
@@ -28,7 +32,7 @@ Create a recurring transaction.
 ```
 
 - `name`, `categoryId`, `accountId`, `amount`, `frequency`, `nextDueDate` are required.
-- `accountId`/`categoryId` must belong to the caller (`404` otherwise).
+- `accountId`/`categoryId` must belong to the caller (`404` otherwise). The category must be an `income` or `expense` category (`400` otherwise).
 - `frequency`: `daily`, `weekly`, `biweekly`, `monthly`, `quarterly`, `yearly`, `custom`
 
 **Custom frequency** — provide `customInterval` with **exactly one** of:
@@ -66,7 +70,7 @@ Get a single recurring transaction. `404` if not found/not owned.
 
 ## PUT /:id
 
-Update a recurring transaction. Same optional fields as `POST /`. `accountId`/`categoryId`, if sent, must belong to the caller (`404` otherwise).
+Update a recurring transaction. Same optional fields as `POST /`. `accountId`/`categoryId`, if sent, must belong to the caller (`404` otherwise), and the category must be `income` or `expense` (`400` otherwise).
 
 ---
 

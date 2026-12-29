@@ -25,7 +25,7 @@ const createFakeAccountRepository = (): AccountRepository =>
   ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1' }) } as unknown as AccountRepository);
 
 const createFakeCategoryRepository = (): CategoryRepository =>
-  ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1' }) } as unknown as CategoryRepository);
+  ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1', type: 'expense' }) } as unknown as CategoryRepository);
 
 const createService = (repository: RecurringTransactionRepository) =>
   createRecurringTransactionService(repository, createFakeAccountRepository(), createFakeCategoryRepository());
@@ -126,6 +126,16 @@ describe('recurringTransaction.service', () => {
       const service = createRecurringTransactionService(repository, createFakeAccountRepository(), categoryRepo);
 
       await expect(service.update('user1', 'rec1', { categoryId: 'not-mine' })).rejects.toMatchObject({ status: 404 });
+      expect(repository.updateById).not.toHaveBeenCalled();
+    });
+
+    it('rejects with 400 for a category that cannot become an income/expense transaction', async () => {
+      const repository = createFakeRepository();
+      const categoryRepo = createFakeCategoryRepository();
+      categoryRepo.findById.mockResolvedValue({ _id: 'cat2', type: 'transfer' } as unknown as Awaited<ReturnType<typeof categoryRepository.findById>>);
+      const service = createRecurringTransactionService(repository, createFakeAccountRepository(), categoryRepo);
+
+      await expect(service.update('user1', 'rec1', { categoryId: 'cat2' })).rejects.toMatchObject({ status: 400 });
       expect(repository.updateById).not.toHaveBeenCalled();
     });
   });

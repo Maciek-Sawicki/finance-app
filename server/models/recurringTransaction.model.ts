@@ -58,6 +58,8 @@ recurringTransactionSchema.pre('validate', function (this: RecurringTransactionD
   next();
 });
 
+recurringTransactionSchema.index({ isActive: 1, nextDueDate: 1 }); // the cron's "what's due" query
+
 recurringTransactionSchema.plugin(softDeletePlugin);
 
 const RecurringTransaction = mongoose.model<RecurringTransactionAttrs>("RecurringTransaction", recurringTransactionSchema);
