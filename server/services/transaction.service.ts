@@ -6,6 +6,7 @@ import * as transferService from "./transfer.service.js";
 import type { TransferService } from "./transfer.service.js";
 import type { TransactionAttrs } from "../models/transaction.model.js";
 import type { Id } from "../types/common.js";
+import { roundMoney } from "../libs/utils/money.js";
 
 type TransactionRepository = typeof transactionRepository;
 type AccountRepository = typeof accountRepository;
@@ -67,7 +68,7 @@ export const createTransactionService = (
       categoryId: data.categoryId,
       accountId: data.accountId,
       type: data.type,
-      amount: Number(data.amount.toFixed(2)),
+      amount: roundMoney(data.amount),
       date: data.date || Date.now(),
       settled: data.settled || false,
       description: data.description,
@@ -91,7 +92,7 @@ export const createTransactionService = (
     if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
     if (data.accountId !== undefined) updateData.accountId = data.accountId;
     if (data.type !== undefined) updateData.type = data.type;
-    if (data.amount !== undefined) updateData.amount = Number(data.amount.toFixed(2));
+    if (data.amount !== undefined) updateData.amount = roundMoney(data.amount);
     if (data.date !== undefined) updateData.date = data.date;
     if (data.settled !== undefined) updateData.settled = data.settled;
     if (data.description !== undefined) updateData.description = data.description;

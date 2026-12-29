@@ -6,6 +6,7 @@ import * as exchangeRateService from "./exchangeRate.service.js";
 import type { CurrencyService } from "./exchangeRate.service.js";
 import type { BudgetAttrs } from "../models/budget.model.js";
 import type { Id } from "../types/common.js";
+import { fromCents, roundMoney, sumCents, toCents } from "../libs/utils/money.js";
 
 type BudgetRepository = typeof budgetRepository;
 type CategoryRepository = typeof categoryRepository;
@@ -40,13 +41,15 @@ export const createBudgetService = (
       budget.userId, categoryIdOf(budget), budget.startDate, budget.endDate
     );
 
-    const spentTotal = (
-      await Promise.all(
-        byCurrency.map(({ _id: currency, total }) =>
-          currency === targetCurrency ? total : currencyService.convertCurrency(total, currency as string, targetCurrency)
-        )
+    // Per-currency spend converted and rounded to cents, then added as cents.
+    const spentCents = sumCents(await Promise.all(
+      byCurrency.map(async ({ _id: currency, totalCents }) =>
+        currency === targetCurrency
+          ? totalCents
+          : toCents(await currencyService.convertCurrency(fromCents(totalCents), currency as string, targetCurrency))
       )
-    ).reduce((sum, amount) => sum + amount, 0);
+    ));
+    const spentTotal = fromCents(spentCents);
 
     const convertedBudgetAmount =
       budget.currency === targetCurrency
@@ -57,8 +60,8 @@ export const createBudgetService = (
       ...budget,
       originalAmount: budget.amount,
       originalCurrency: budget.currency,
-      convertedAmount: Number(convertedBudgetAmount.toFixed(2)),
-      spent: Number(spentTotal.toFixed(2)),
+      convertedAmount: roundMoney(convertedBudgetAmount),
+      spent: spentTotal,
       progress: (spentTotal / convertedBudgetAmount) * 100,
       targetCurrency,
     };
@@ -79,7 +82,7 @@ export const createBudgetService = (
       throw domainError("Fixed budgets cannot have recurrencePeriod.", 400);
     }
 
-    return budgetRepository.create({ userId, categoryId, amount, currency, startDate, endDate, type, recurrencePeriod } as mongoose.AnyKeys<BudgetAttrs>);
+    return budgetRepository.create({ userId, categoryId, amount: roundMoney(amount), currency, startDate, endDate, type, recurrencePeriod } as mongoose.AnyKeys<BudgetAttrs>);
   };
 
   const list = async (userId: Id, filter: Parameters<BudgetRepository["findByUser"]>[1], targetCurrency: string) => {
@@ -99,7 +102,7 @@ export const createBudgetService = (
 
   const update = async (userId: Id, budgetId: Id, data: BudgetInput) => {
     const updateData: BudgetInput = {};
-    if (data.amount !== undefined) updateData.amount = data.amount;
+    if (data.amount !== undefined) updateData.amount = roundMoney(data.amount);
     if (data.currency !== undefined) updateData.currency = data.currency;
     if (data.startDate !== undefined) updateData.startDate = data.startDate;
     if (data.endDate !== undefined) updateData.endDate = data.endDate;
@@ -137,7 +140,7 @@ export const createBudgetService = (
     return Promise.all(
       budgets.map(async (b) => {
         const full = await withProgress(b, targetCurrency);
-        const status = new Date() > b.endDate || full.spent >= b.amount ? "completed" : "active";
+        const status = new Date() > b.endDate || full.spent >= full.convertedAmount ? "completed" : "active";
         return { ...full, status };
       })
     );

@@ -7,6 +7,7 @@ import type { RecurringTransactionAttrs, RecurringTransactionDocument } from "..
 import type { TransactionAttrs } from "../models/transaction.model.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
 import { calculateNextDate } from "./recurringSchedule.js";
+import { roundMoney } from "../libs/utils/money.js";
 
 type RecurringTransactionRepository = typeof recurringTransactionRepository;
 type AccountRepository = typeof accountRepository;
@@ -43,7 +44,7 @@ const whitelist = (data: RecurringTransactionInput): RecurringTransactionInput =
   if (data.name !== undefined) result.name = data.name;
   if (data.categoryId !== undefined) result.categoryId = data.categoryId;
   if (data.accountId !== undefined) result.accountId = data.accountId;
-  if (data.amount !== undefined) result.amount = data.amount;
+  if (data.amount !== undefined) result.amount = roundMoney(data.amount);
   if (data.frequency !== undefined) result.frequency = data.frequency;
   if (data.customInterval !== undefined) result.customInterval = data.customInterval;
   if (data.nextDueDate !== undefined) result.nextDueDate = data.nextDueDate;

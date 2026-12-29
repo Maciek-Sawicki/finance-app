@@ -41,6 +41,16 @@ const transferLeg = { _id: 'tx1', transferId: 'transfer1' } as unknown as Transa
 
 describe('transaction.service', () => {
   describe('create', () => {
+    it('rounds a decimal half up to the cent (1.005 -> 1.01, which toFixed would make 1.00)', async () => {
+      const repo = createFakeTransactionRepository();
+      repo.create.mockResolvedValue({ _id: 'tx1' } as unknown as TransactionDoc);
+      const service = createService(repo);
+
+      await service.create('user1', { categoryId: 'cat1', accountId: 'acc1', type: 'expense', amount: 1.005 });
+
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 1.01 }));
+    });
+
     it('rounds the amount and defaults date/settled/exclude', async () => {
       const repo = createFakeTransactionRepository();
       repo.create.mockResolvedValue({ _id: 'tx1' } as unknown as TransactionDoc);

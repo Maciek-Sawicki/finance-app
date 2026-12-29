@@ -3,20 +3,27 @@ import Transaction, { type TransactionAttrs } from "../models/transaction.model.
 import { softDeleteUpdate } from "../models/plugins/softDelete.plugin.js";
 import type { Id, SessionOption } from "../types/common.js";
 
+// Every sum below adds integer cents, not amounts (see libs/utils/money.ts):
+// stored amounts are whole cents, so amount * 100 rounds back to an exact
+// integer, and adding integers never drifts. Results are returned in cents
+// (the *Cents fields) for services to add up further and convert with
+// fromCents() at the very end.
+const AMOUNT_CENTS = { $round: [{ $multiply: ["$amount", 100] }, 0] };
+
 interface BalanceSums {
-  incomeSettled: number;
-  expenseSettled: number;
-  incomeAll: number;
-  expenseAll: number;
+  incomeSettledCents: number;
+  expenseSettledCents: number;
+  incomeAllCents: number;
+  expenseAllCents: number;
 }
 
 // Shared by both aggregations below so "how we define settled/all sums"
 // stays in one place instead of being retyped per pipeline.
 const BALANCE_SUMS = {
-  incomeSettled: { $sum: { $cond: [{ $and: [{ $eq: ["$type", "income"] }, { $eq: ["$settled", true] }] }, "$amount", 0] } },
-  expenseSettled: { $sum: { $cond: [{ $and: [{ $eq: ["$type", "expense"] }, { $eq: ["$settled", true] }] }, "$amount", 0] } },
-  incomeAll: { $sum: { $cond: [{ $eq: ["$type", "income"] }, "$amount", 0] } },
-  expenseAll: { $sum: { $cond: [{ $eq: ["$type", "expense"] }, "$amount", 0] } },
+  incomeSettledCents: { $sum: { $cond: [{ $and: [{ $eq: ["$type", "income"] }, { $eq: ["$settled", true] }] }, AMOUNT_CENTS, 0] } },
+  expenseSettledCents: { $sum: { $cond: [{ $and: [{ $eq: ["$type", "expense"] }, { $eq: ["$settled", true] }] }, AMOUNT_CENTS, 0] } },
+  incomeAllCents: { $sum: { $cond: [{ $eq: ["$type", "income"] }, AMOUNT_CENTS, 0] } },
+  expenseAllCents: { $sum: { $cond: [{ $eq: ["$type", "expense"] }, AMOUNT_CENTS, 0] } },
 };
 
 export const aggregateAccountBalance = async (userId: Id, accountId: Id) => {
@@ -49,7 +56,7 @@ export const deleteByTransfer = (userId: Id, transferId: Id, { session }: Sessio
 // currency, but this stays correct for the multi-account case without a
 // currency-conversion call per transaction.
 export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, startDate: Date, endDate: Date) =>
-  Transaction.aggregate<{ _id: string | null; total: number }>([
+  Transaction.aggregate<{ _id: string | null; totalCents: number }>([
     {
       $match: {
         userId,
@@ -62,7 +69,7 @@ export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, sta
     },
     { $lookup: { from: "accounts", localField: "accountId", foreignField: "_id", as: "account" } },
     { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
-    { $group: { _id: "$account.currency", total: { $sum: "$amount" } } },
+    { $group: { _id: "$account.currency", totalCents: { $sum: AMOUNT_CENTS } } },
   ]);
 
 // Settled, non-excluded totals grouped by month/type/currency for the
@@ -71,14 +78,14 @@ export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, sta
 // between the user's own accounts, not income/expense, so they're left out
 // here and in the other statistics below (they still count toward balances).
 export const aggregateMonthlySummary = (userId: Id) =>
-  Transaction.aggregate<{ _id: { month: string; type: string; currency: string | null }; totalAmount: number }>([
+  Transaction.aggregate<{ _id: { month: string; type: string; currency: string | null }; totalCents: number }>([
     { $match: { userId, exclude: { $ne: true }, settled: true, transferId: null } },
     { $lookup: { from: "accounts", localField: "accountId", foreignField: "_id", as: "account" } },
     { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
     {
       $group: {
         _id: { month: { $dateToString: { format: "%Y-%m", date: "$date" } }, type: "$type", currency: "$account.currency" },
-        totalAmount: { $sum: "$amount" },
+        totalCents: { $sum: AMOUNT_CENTS },
       },
     },
   ]);
@@ -88,7 +95,7 @@ export interface CategoryPeriodTotalRow {
   categoryName: string | null;
   icon: string | null;
   color: string | null;
-  totalAmount: number;
+  totalCents: number;
 }
 
 // Shared by the monthly/yearly top-categories breakdown - only the
@@ -108,7 +115,7 @@ export const aggregateCategoryTotalsByPeriod = (userId: Id, type: string, dateFo
         categoryName: { $first: "$category.name" },
         icon: { $first: "$category.icon" },
         color: { $first: "$category.color" },
-        totalAmount: { $sum: "$amount" },
+        totalCents: { $sum: AMOUNT_CENTS },
       },
     },
   ]);

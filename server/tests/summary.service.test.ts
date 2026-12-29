@@ -19,8 +19,8 @@ describe('summary.service', () => {
     it('sums per month/type from the aggregation without re-querying transactions', async () => {
       const transactionRepository = createFakeTransactionRepository();
       transactionRepository.aggregateMonthlySummary.mockResolvedValue([
-        { _id: { month: '2026-01', type: 'income', currency: 'USD' }, totalAmount: 1000 },
-        { _id: { month: '2026-01', type: 'expense', currency: 'USD' }, totalAmount: 400 },
+        { _id: { month: '2026-01', type: 'income', currency: 'USD' }, totalCents: 100000 },
+        { _id: { month: '2026-01', type: 'expense', currency: 'USD' }, totalCents: 40000 },
       ]);
       const service = createSummaryService(transactionRepository, createFakeCurrencyService());
 
@@ -32,26 +32,26 @@ describe('summary.service', () => {
       });
     });
 
-    it('converts a single rate per currency instead of once per transaction', async () => {
+    it('converts each currency\'s monthly total once, not a rounded per-unit rate', async () => {
       const transactionRepository = createFakeTransactionRepository();
       const currencyService = createFakeCurrencyService();
       transactionRepository.aggregateMonthlySummary.mockResolvedValue([
-        { _id: { month: '2026-01', type: 'income', currency: 'EUR' }, totalAmount: 100 },
+        { _id: { month: '2026-01', type: 'income', currency: 'EUR' }, totalCents: 10000 },
       ]);
-      currencyService.convertCurrency.mockResolvedValue(2);
+      currencyService.convertCurrency.mockResolvedValue(200);
       const service = createSummaryService(transactionRepository, currencyService);
 
       const result = await service.getMonthlySummary('user1', 'USD');
 
       expect(currencyService.convertCurrency).toHaveBeenCalledTimes(1);
-      expect(currencyService.convertCurrency).toHaveBeenCalledWith(1, 'EUR', 'USD');
+      expect(currencyService.convertCurrency).toHaveBeenCalledWith(100, 'EUR', 'USD');
       expect(result['2026-01']!.totalIncome).toBe(200);
     });
 
     it('returns a null e_i_ratio when there was no income that month', async () => {
       const transactionRepository = createFakeTransactionRepository();
       transactionRepository.aggregateMonthlySummary.mockResolvedValue([
-        { _id: { month: '2026-01', type: 'expense', currency: 'USD' }, totalAmount: 50 },
+        { _id: { month: '2026-01', type: 'expense', currency: 'USD' }, totalCents: 5000 },
       ]);
       const service = createSummaryService(transactionRepository, createFakeCurrencyService());
 

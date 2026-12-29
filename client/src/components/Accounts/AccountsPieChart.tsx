@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AccountsService } from "@/services/accounts";
 import type { Account } from "@/lib/types";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
+import { sumMoney } from "@/lib/money";
 
 export function AccountsPieChart() {
   const [accounts, setAccounts] = useState<Account[] | null>(null);
@@ -68,9 +69,7 @@ export function AccountsPieChart() {
   );
   const top4 = sorted.slice(0, 4);
   const others = sorted.slice(4);
-  const othersSum = parseFloat(
-    others.reduce((acc, a) => acc + (a.convertedBalance ?? 0), 0).toFixed(2)
-  );
+  const othersSum = sumMoney(others.map((a) => a.convertedBalance ?? 0));
 
   const chartData = [
     ...top4.map((a, i) => ({

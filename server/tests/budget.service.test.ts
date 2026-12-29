@@ -131,8 +131,8 @@ describe('budget.service', () => {
       const currencyService = createFakeCurrencyService();
       budgetRepository.findById.mockResolvedValue(budget());
       transactionRepository.aggregateCategorySpendByCurrency.mockResolvedValue([
-        { _id: 'USD', total: 100 },
-        { _id: 'EUR', total: 50 },
+        { _id: 'USD', totalCents: 10000 },
+        { _id: 'EUR', totalCents: 5000 },
       ]);
       currencyService.convertCurrency.mockImplementation((amount: number, from: string, to: string) =>
         Promise.resolve(from === to ? amount : amount * 2)
@@ -260,6 +260,25 @@ describe('budget.service', () => {
       expect(budgetRepository.findByCategory).toHaveBeenCalledWith('user1', 'cat1');
       expect(result.find((b) => (b._id as unknown as string) === 'past')!.status).toBe('completed');
       expect(result.find((b) => (b._id as unknown as string) === 'future')!.status).toBe('active');
+    });
+
+    it('compares spend with the limit in the same currency', async () => {
+      const budgetRepository = createFakeBudgetRepository();
+      const transactionRepository = createFakeTransactionRepository();
+      const currencyService = createFakeCurrencyService();
+      // 100 EUR limit = 200 USD; 150 USD spent is still under it
+      budgetRepository.findByCategory.mockResolvedValue([budget({ amount: 100, currency: 'EUR', endDate: new Date('2099-01-01') })]);
+      transactionRepository.aggregateCategorySpendByCurrency.mockResolvedValue([{ _id: 'USD', totalCents: 15000 }]);
+      currencyService.convertCurrency.mockImplementation((amount: number, from: string, to: string) =>
+        Promise.resolve(from === to ? amount : amount * 2)
+      );
+      const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), transactionRepository, currencyService);
+
+      const [history] = await service.getHistory('user1', 'cat1', 'USD');
+
+      expect(history!.spent).toBe(150);
+      expect(history!.convertedAmount).toBe(200);
+      expect(history!.status).toBe('active');
     });
   });
 });

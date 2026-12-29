@@ -28,7 +28,7 @@ Rate limited: 5 requests / min. Upload a CSV file to create an import.
 | Column | Aliases | Description |
 |--------|---------|-------------|
 | `date` | `data` | Transaction date |
-| `amount` | `kwota` | Positive = income, negative = expense (comma decimal separator accepted) |
+| `amount` | `kwota` | Positive = income, negative = expense (comma decimal separator accepted). Rounded to whole cents (half away from zero) |
 | `description` | `opis` | Optional description |
 
 Rows with a missing/invalid date or amount are skipped and recorded in `importErrors`, not fatal to the whole import. Imported transactions have `categoryId: null` until categorized.

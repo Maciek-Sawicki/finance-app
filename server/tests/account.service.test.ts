@@ -2,6 +2,7 @@ import { createAccountService } from '../services/account.service.js';
 import * as accountRepository from '../repositories/account.repository.js';
 import * as transactionRepository from '../repositories/transaction.repository.js';
 import type { CurrencyService } from '../services/exchangeRate.service.js';
+import { roundMoney } from '../libs/utils/money.js';
 
 type AccountRepository = jest.Mocked<typeof accountRepository>;
 type TransactionRepository = jest.Mocked<typeof transactionRepository>;
@@ -33,6 +34,13 @@ const createFakeCurrencyService = (): jest.Mocked<CurrencyService> =>
     convertCurrency: jest.fn((amount: number) => Promise.resolve(amount)),
   } as unknown as jest.Mocked<CurrencyService>);
 
+// Same arithmetic and error as the real exchangeRate.service.convertCurrency,
+// over a fixed USD-based rate table.
+const convertWithRates = (rates: Record<string, number>) => async (amount: number, from: string, to: string) => {
+  if (!rates[from] || !rates[to]) throw new Error(`Unsupported currency: ${from} or ${to}`);
+  return roundMoney((amount / rates[from]!) * rates[to]!);
+};
+
 // Tests use readable string ids ('acc1', 'user1') instead of real
 // ObjectIds - this one cast is where that convenience lives, so every call
 // site below just gets a properly-typed LeanAccount for free.
@@ -58,8 +66,8 @@ describe('account.service', () => {
       accountRepository.findByUser.mockResolvedValue([account({ _id: 'acc1' }), account({ _id: 'acc2' })]);
       transactionRepository.aggregateBalancesByAccount.mockResolvedValue(
         new Map([
-          ['acc1', { incomeSettled: 50, expenseSettled: 20, incomeAll: 50, expenseAll: 20 }],
-          ['acc2', { incomeSettled: 0, expenseSettled: 0, incomeAll: 0, expenseAll: 0 }],
+          ['acc1', { incomeSettledCents: 5000, expenseSettledCents: 2000, incomeAllCents: 5000, expenseAllCents: 2000 }],
+          ['acc2', { incomeSettledCents: 0, expenseSettledCents: 0, incomeAllCents: 0, expenseAllCents: 0 }],
         ]) as unknown as BalancesByAccount
       );
       const service = createAccountService(accountRepository, transactionRepository, createFakeCurrencyService());
@@ -113,7 +121,7 @@ describe('account.service', () => {
       const transactionRepository = createFakeTransactionRepository();
       accountRepository.findDefault.mockResolvedValue(account({ startingBalance: 1000 }));
       transactionRepository.aggregateAccountBalance.mockResolvedValue({
-        incomeSettled: 100, expenseSettled: 300, incomeAll: 150, expenseAll: 300,
+        incomeSettledCents: 10000, expenseSettledCents: 30000, incomeAllCents: 15000, expenseAllCents: 30000,
       } as unknown as BalanceAgg);
       const service = createAccountService(accountRepository, transactionRepository, createFakeCurrencyService());
 
@@ -186,7 +194,7 @@ describe('account.service', () => {
         account({ _id: 'acc2', currency: 'EUR', startingBalance: 100 }),
       ]);
       transactionRepository.aggregateBalancesByAccount.mockResolvedValue(new Map());
-      currencyService.getRates.mockResolvedValue({ USD: 1, EUR: 0.5 });
+      currencyService.convertCurrency.mockImplementation(convertWithRates({ USD: 1, EUR: 0.5 }));
 
       const service = createAccountService(accountRepository, transactionRepository, currencyService);
       const result = await service.getTotalBalance('user1', 'EUR');
@@ -211,7 +219,7 @@ describe('account.service', () => {
 
       accountRepository.findByUser.mockResolvedValue([account({ currency: 'XYZ' })]);
       transactionRepository.aggregateBalancesByAccount.mockResolvedValue(new Map());
-      currencyService.getRates.mockResolvedValue({ USD: 1 });
+      currencyService.convertCurrency.mockImplementation(convertWithRates({ USD: 1 }));
 
       const service = createAccountService(accountRepository, transactionRepository, currencyService);
 

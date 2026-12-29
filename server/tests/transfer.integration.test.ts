@@ -150,23 +150,23 @@ describe('transfer.service (integration, real MongoDB transaction)', () => {
     });
 
     const balances = await transactionRepository.aggregateBalancesByAccount(userId);
-    expect(balances.get(from!._id.toString())!.expenseSettled).toBe(60);
-    expect(balances.get(to!._id.toString())!.incomeSettled).toBe(50);
+    expect(balances.get(from!._id.toString())!.expenseSettledCents).toBe(6000);
+    expect(balances.get(to!._id.toString())!.incomeSettledCents).toBe(5000);
 
     const monthly = await transactionRepository.aggregateMonthlySummary(userId);
-    expect(monthly.map((r) => [r._id.type, r.totalAmount])).toEqual([['expense', 10]]);
+    expect(monthly.map((r) => [r._id.type, r.totalCents])).toEqual([['expense', 1000]]);
 
     const [expenseByCategory, incomeByCategory] = await Promise.all([
       transactionRepository.aggregateCategoryTotalsByPeriod(userId, 'expense', '%Y'),
       transactionRepository.aggregateCategoryTotalsByPeriod(userId, 'income', '%Y'),
     ]);
-    expect(expenseByCategory.map((r) => r.totalAmount)).toEqual([10]);
+    expect(expenseByCategory.map((r) => r.totalCents)).toEqual([1000]);
     expect(incomeByCategory).toEqual([]);
 
     const year = new Date().getFullYear();
     const spend = await transactionRepository.aggregateCategorySpendByCurrency(
       userId, transactions[0]!.categoryId!, new Date(year - 1, 0, 1), new Date(year + 1, 0, 1)
     );
-    expect(spend.map((r) => r.total)).toEqual([10]);
+    expect(spend.map((r) => r.totalCents)).toEqual([1000]);
   });
 });

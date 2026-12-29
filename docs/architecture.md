@@ -28,6 +28,16 @@ This means:
 
 Sign-up (`auth.service.ts`) and transfers (`transfer.service.ts`) each write multiple related documents (User + default Categories + Settings; a Transfer + two linked Transactions) inside a single Mongo session/transaction (`session.withTransaction(...)`), so a failure partway through rolls everything back instead of leaving a partial record behind. Deleting a transfer (`DELETE /transactions/:id` on either leg) soft-deletes the Transfer and both legs in one transaction the same way. This requires MongoDB running as a replica set (or Atlas, which always is one) — a plain standalone `mongod` can't run multi-document transactions.
 
+## Money
+
+Amounts are plain numbers in major units (`12.34`) in MongoDB and in the API, but the arithmetic never adds those numbers directly. Floating-point sums drift (`0.1 + 0.2 = 0.30000000000000004`), and `toFixed` rounds some halves the wrong way (`(1.005).toFixed(2)` is `"1.00"`). The invariant, implemented in `libs/utils/money.ts`:
+
+1. **Stored amounts are whole cents.** Every write path (transactions, CSV import, transfers, recurring rules, budgets, starting balances) passes amounts through `roundMoney()`, which rounds decimal halves away from zero (1.005 → 1.01).
+2. **Totals are sums of integer cents.** Aggregations sum `round(amount * 100)` (`AMOUNT_CENTS` in `transaction.repository.ts`) and return `*Cents` fields. Services keep adding cents and call `fromCents()` once at the end. Integers are exact in a JS number up to 2^53 (about 90 trillion in major units), so an account balance is exactly `startingBalance + income − expense` to the cent, however many transactions there are.
+3. **Currency conversion is the only rounding step.** Converting creates fractions of a cent, so `convertCurrency()` rounds each converted item (an account balance, a month's per-currency total, a category's per-currency total) to cents, and the totals add those cents. A converted total therefore always equals the sum of its displayed parts. Converting a currency's whole total also avoids the old approach of multiplying by a rate that had itself been rounded to two decimals, which was badly off for currencies like JPY.
+
+The client adds displayed money values the same way (`client/src/lib/money.ts`). Percentages are the only values still rounded with `toFixed`.
+
 ## Transfers
 
 A transfer is a `Transfer` record plus two legs: an expense on the source account and an income on the destination, both carrying `transferId`. The legs are never changed one at a time. Balance-affecting edits (`amount`, `accountId`, `type`, `categoryId`, `date`, `settled`) and the settled toggle are rejected on a leg, and deleting either leg deletes the whole transfer. Legs count toward account balances, but statistics (monthly summary, category breakdown, budget spending) filter them out by `transferId: null`, because moving money between your own accounts is neither income nor expense. Filtering on the link rather than on the "Transfer" category's type means existing data needs no migration.

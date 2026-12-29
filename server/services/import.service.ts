@@ -11,6 +11,7 @@ import * as transactionRepository from "../repositories/transaction.repository.j
 import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
+import { roundMoney } from "../libs/utils/money.js";
 
 type ImportRepository = typeof importRepository;
 type TransactionRepository = typeof transactionRepository;
@@ -78,7 +79,7 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
 
     transactions.push({
       date,
-      amount: Math.abs(amountNum),
+      amount: roundMoney(Math.abs(amountNum)),
       type: amountNum < 0 ? "expense" : "income",
       description,
       categoryId: null,

@@ -26,6 +26,7 @@ import {
 import { CategoriesService } from "@/services/categories";
 import type { YearlyCategoryStats } from "@/lib/types";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
+import { sumMoney } from "@/lib/money";
 
 export function TopYearlyExpensesChart() {
   const { settings, loading: settingsLoading } = useUserSettings();
@@ -97,8 +98,8 @@ export function TopYearlyExpensesChart() {
   const topN = 10;
   const topCategories = sorted.slice(0, topN);
   const others = sorted.slice(topN);
-  const othersSum = parseFloat(others.reduce((acc, a) => acc + a.total, 0).toFixed(2));
-  const totalSum = sorted.reduce((acc, c) => acc + c.total, 0);
+  const othersSum = sumMoney(others.map((a) => a.total));
+  const totalSum = sumMoney(sorted.map((c) => c.total));
 
   const categories = [
     ...topCategories.map((c, i) => ({

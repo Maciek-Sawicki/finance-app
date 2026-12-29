@@ -6,6 +6,7 @@ import * as transferRepository from "../repositories/transfer.repository.js";
 import * as exchangeRateService from "./exchangeRate.service.js";
 import type { CurrencyService } from "./exchangeRate.service.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
+import { roundMoney } from "../libs/utils/money.js";
 
 type AccountRepository = typeof accountRepository;
 type CategoryRepository = typeof categoryRepository;
@@ -46,7 +47,8 @@ export const createTransferService = (
   };
 
   const create = async (userId: Id, data: TransferInput) => {
-    const { fromAccountId, toAccountId, amount, toAmount: customToAmount, date, description } = data;
+    const { fromAccountId, toAccountId, toAmount: customToAmount, date, description } = data;
+    const amount = roundMoney(data.amount);
 
     if (fromAccountId === toAccountId) {
       throw domainError("From and To accounts must be different.", 400);
@@ -60,12 +62,12 @@ export const createTransferService = (
       throw domainError("One of the accounts not found.", 404);
     }
 
-    let toAmount = Number(amount.toFixed(2));
+    let toAmount = amount;
     let exchangeRate = 1;
 
     if (fromAccount.currency !== toAccount.currency) {
       if (customToAmount && !isNaN(customToAmount)) {
-        toAmount = Number(customToAmount.toFixed(2));
+        toAmount = roundMoney(customToAmount);
         exchangeRate = Number((toAmount / amount).toFixed(6));
       } else {
         try {
@@ -96,7 +98,7 @@ export const createTransferService = (
           userId,
           fromAccountId,
           toAccountId,
-          fromAmount: Number(amount.toFixed(2)),
+          fromAmount: amount,
           toAmount,
           exchangeRate,
         }, { session });
@@ -106,7 +108,7 @@ export const createTransferService = (
             userId,
             accountId: fromAccountId,
             type: "expense",
-            amount: Number(amount.toFixed(2)),
+            amount,
             date: transferDate,
             settled: true,
             categoryId: transferCategory._id,

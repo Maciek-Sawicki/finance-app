@@ -1,5 +1,6 @@
 import axios from "axios";
 import * as exchangeRateRepository from "../repositories/exchangeRate.repository.js";
+import { roundMoney } from "../libs/utils/money.js";
 
 const DEFAULT_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // matches fetchRatesJob's cron cadence
 
@@ -70,7 +71,8 @@ export const createExchangeRateService = (
       throw new Error(`Unsupported currency: ${from} or ${to}`);
     }
 
-    return Number(((amount / rateFrom) * rateTo).toFixed(2));
+    // The one place fractions of a cent appear - rounded straight back to cents.
+    return roundMoney((amount / rateFrom) * rateTo);
   };
 
   return { fetchAndSaveRates, getRates, getLatestDocument, convertCurrency };

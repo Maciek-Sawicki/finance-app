@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
+import { sumMoney } from "@/lib/money";
 
 export function ExpensesTable() {
   const { settings, loading: settingsLoading } = useUserSettings();
@@ -74,11 +75,9 @@ export function ExpensesTable() {
 
   const categoryTotals = useMemo(() => {
     return Object.values(allCategories).map((cat) => {
-      let yearTotal = 0;
-      months.forEach((month) => {
-        const found = data?.monthlyCategories[month].find((c) => c.categoryId === cat.categoryId);
-        yearTotal += found ? found.total : 0;
-      });
+      const yearTotal = sumMoney(months.map((month) =>
+        data?.monthlyCategories[month].find((c) => c.categoryId === cat.categoryId)?.total ?? 0
+      ));
       return {
         ...cat,
         yearTotal,

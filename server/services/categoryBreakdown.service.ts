@@ -2,6 +2,7 @@ import * as transactionRepository from "../repositories/transaction.repository.j
 import * as exchangeRateService from "./exchangeRate.service.js";
 import type { CurrencyService } from "./exchangeRate.service.js";
 import type { Id } from "../types/common.js";
+import { fromCents, sumCents, toCents } from "../libs/utils/money.js";
 
 type TransactionRepository = typeof transactionRepository;
 
@@ -9,7 +10,7 @@ interface CategoryBucket {
   name: string;
   icon: string | null;
   color: string | null;
-  sumsByCurrency: Record<string, number>;
+  centsByCurrency: Record<string, number>; // integer cents
 }
 
 interface CategoryResult {
@@ -48,50 +49,47 @@ export const createCategoryBreakdownService = (
           name: item.categoryName || "Uncategorized",
           icon: item.icon || null,
           color: item.color || null,
-          sumsByCurrency: {},
+          centsByCurrency: {},
         };
       }
       const currency = item._id.currency || targetCurrency;
-      periodMap[period][catId].sumsByCurrency[currency] = (periodMap[period][catId].sumsByCurrency[currency] || 0) + item.totalAmount;
+      const sums = periodMap[period][catId].centsByCurrency;
+      sums[currency] = (sums[currency] || 0) + item.totalCents;
     });
 
     const result: Record<string, CategoryResult[]> = {};
 
     for (const [period, categories] of Object.entries(periodMap)) {
-      const allCurrencies = new Set<string>();
-      Object.values(categories).forEach((cat) => Object.keys(cat.sumsByCurrency).forEach((c) => allCurrencies.add(c)));
+      // Each category's per-currency totals are converted and rounded to cents
+      // on their own, then the cents are added (see libs/utils/money.ts).
+      const totals = await Promise.all(Object.entries(categories).map(async ([catId, cat]) => {
+        const totalCents = sumCents(await Promise.all(Object.entries(cat.centsByCurrency).map(async ([currency, cents]) =>
+          currency === targetCurrency
+            ? cents
+            : toCents(await currencyService.convertCurrency(fromCents(cents), currency, targetCurrency))
+        )));
+        return { catId, cat, totalCents };
+      }));
+      const allCents = sumCents(totals.map((t) => t.totalCents));
+      const percentOf = (cents: number) => (allCents ? Number(((cents / allCents) * 100).toFixed(2)) : 0);
 
-      const currencyRates: Record<string, number> = {};
-      await Promise.all(Array.from(allCurrencies).map(async (currency) => {
-        currencyRates[currency] = currency === targetCurrency ? 1 : await currencyService.convertCurrency(1, currency, targetCurrency);
+      const sorted = totals.sort((a, b) => b.totalCents - a.totalCents);
+      const top = limit && sorted.length > limit ? sorted.slice(0, limit) : sorted;
+      let categoriesArray: CategoryResult[] = top.map(({ catId, cat, totalCents }) => ({
+        categoryId: catId,
+        name: cat.name,
+        icon: cat.icon,
+        color: cat.color,
+        total: fromCents(totalCents),
+        percent: percentOf(totalCents),
       }));
 
-      let sumAll = 0;
-      const rawTotals = Object.entries(categories).map(([catId, cat]) => {
-        let total = 0;
-        for (const [currency, amount] of Object.entries(cat.sumsByCurrency)) total += amount * currencyRates[currency];
-        sumAll += total;
-        return { catId, cat, rawTotal: total };
-      });
-
-      let categoriesArray: CategoryResult[] = rawTotals
-        .map(({ catId, cat, rawTotal }) => ({
-          categoryId: catId,
-          name: cat.name,
-          icon: cat.icon,
-          color: cat.color,
-          total: Number(rawTotal.toFixed(2)),
-          percent: sumAll ? Number(((rawTotal / sumAll) * 100).toFixed(2)) : 0,
-        }))
-        .sort((a, b) => b.total - a.total);
-
-      if (limit && categoriesArray.length > limit) {
-        const top = categoriesArray.slice(0, limit);
-        const other = categoriesArray.slice(limit);
-        const otherTotal = other.reduce((sum, c) => sum + c.total, 0);
-        const otherPercent = sumAll ? Number(((otherTotal / sumAll) * 100).toFixed(2)) : 0;
-        top.push({ categoryId: "Other", name: "Other", icon: null, color: null, total: Number(otherTotal.toFixed(2)), percent: otherPercent });
-        categoriesArray = top;
+      if (top.length < sorted.length) {
+        const otherCents = sumCents(sorted.slice(top.length).map((t) => t.totalCents));
+        categoriesArray = [
+          ...categoriesArray,
+          { categoryId: "Other", name: "Other", icon: null, color: null, total: fromCents(otherCents), percent: percentOf(otherCents) },
+        ];
       }
 
       result[period] = categoriesArray;

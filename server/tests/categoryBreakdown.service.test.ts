@@ -21,7 +21,7 @@ const row = ({ _id, ...overrides }: RowOverrides = {}): CategoryPeriodTotalRow =
   categoryName: 'Groceries',
   icon: '🛒',
   color: '#fff',
-  totalAmount: 100,
+  totalCents: 10000,
   ...overrides,
 });
 
@@ -38,7 +38,7 @@ describe('categoryBreakdown.service.getTopCategoriesByPeriod', () => {
 
   it('does not call the currency converter when the bucket is already in targetCurrency', async () => {
     const transactionRepo = createFakeTransactionRepository();
-    transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([row({ totalAmount: 50 })]);
+    transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([row({ totalCents: 5000 })]);
     const currencyService = createFakeCurrencyService();
     const service = createCategoryBreakdownService(transactionRepo, currencyService);
 
@@ -50,38 +50,38 @@ describe('categoryBreakdown.service.getTopCategoriesByPeriod', () => {
     ]);
   });
 
-  it('converts a foreign-currency bucket into targetCurrency using the per-unit rate', async () => {
+  it('converts a foreign-currency bucket\'s whole total, not a rounded per-unit rate', async () => {
     const transactionRepo = createFakeTransactionRepository();
-    transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([row({ totalAmount: 100, _id: { currency: 'EUR' } })]);
+    transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([row({ totalCents: 10000, _id: { currency: 'EUR' } })]);
     const currencyService = createFakeCurrencyService();
-    currencyService.convertCurrency.mockResolvedValue(1.1);
+    currencyService.convertCurrency.mockResolvedValue(110);
     const service = createCategoryBreakdownService(transactionRepo, currencyService);
 
     const result = await service.getTopCategoriesByPeriod('user1', { type: 'expense', targetCurrency: 'USD', dateFormat: '%Y-%m' });
 
-    expect(currencyService.convertCurrency).toHaveBeenCalledWith(1, 'EUR', 'USD');
+    expect(currencyService.convertCurrency).toHaveBeenCalledWith(100, 'EUR', 'USD');
     expect(result['2026-01']![0]!.total).toBe(110);
   });
 
   it('sums multiple currencies for the same category after conversion', async () => {
     const transactionRepo = createFakeTransactionRepository();
     transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([
-      row({ totalAmount: 100, _id: { currency: 'USD' } }),
-      row({ totalAmount: 50, _id: { currency: 'EUR' } }),
+      row({ totalCents: 10000, _id: { currency: 'USD' } }),
+      row({ totalCents: 5000, _id: { currency: 'EUR' } }),
     ]);
     const currencyService = createFakeCurrencyService();
-    currencyService.convertCurrency.mockResolvedValue(2);
+    currencyService.convertCurrency.mockImplementation((amount: number) => Promise.resolve(amount * 2));
     const service = createCategoryBreakdownService(transactionRepo, currencyService);
 
     const result = await service.getTopCategoriesByPeriod('user1', { type: 'expense', targetCurrency: 'USD', dateFormat: '%Y-%m' });
 
-    expect(result['2026-01']![0]!.total).toBe(200); // 100*1 (USD) + 50*2 (EUR->USD)
+    expect(result['2026-01']![0]!.total).toBe(200); // 100 USD + (50 EUR -> 100 USD)
   });
 
   it('buckets transactions with no category under "Uncategorized"', async () => {
     const transactionRepo = createFakeTransactionRepository();
     transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([
-      row({ totalAmount: 30, categoryName: null, icon: null, color: null, _id: { categoryId: null } }),
+      row({ totalCents: 3000, categoryName: null, icon: null, color: null, _id: { categoryId: null } }),
     ]);
     const service = createCategoryBreakdownService(transactionRepo, createFakeCurrencyService());
 
@@ -96,8 +96,8 @@ describe('categoryBreakdown.service.getTopCategoriesByPeriod', () => {
     const otherCategoryId = new mongoose.Types.ObjectId();
     const transactionRepo = createFakeTransactionRepository();
     transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([
-      row({ totalAmount: 25, categoryName: 'Small' }),
-      row({ totalAmount: 75, categoryName: 'Big', _id: { categoryId: otherCategoryId } }),
+      row({ totalCents: 2500, categoryName: 'Small' }),
+      row({ totalCents: 7500, categoryName: 'Big', _id: { categoryId: otherCategoryId } }),
     ]);
     const service = createCategoryBreakdownService(transactionRepo, createFakeCurrencyService());
 
@@ -115,9 +115,9 @@ describe('categoryBreakdown.service.getTopCategoriesByPeriod', () => {
     const idC = new mongoose.Types.ObjectId();
     const transactionRepo = createFakeTransactionRepository();
     transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([
-      row({ totalAmount: 50, categoryName: 'A', _id: { categoryId: idA } }),
-      row({ totalAmount: 30, categoryName: 'B', _id: { categoryId: idB } }),
-      row({ totalAmount: 20, categoryName: 'C', _id: { categoryId: idC } }),
+      row({ totalCents: 5000, categoryName: 'A', _id: { categoryId: idA } }),
+      row({ totalCents: 3000, categoryName: 'B', _id: { categoryId: idB } }),
+      row({ totalCents: 2000, categoryName: 'C', _id: { categoryId: idC } }),
     ]);
     const service = createCategoryBreakdownService(transactionRepo, createFakeCurrencyService());
 
@@ -132,8 +132,8 @@ describe('categoryBreakdown.service.getTopCategoriesByPeriod', () => {
   it('keeps separate periods independent of each other', async () => {
     const transactionRepo = createFakeTransactionRepository();
     transactionRepo.aggregateCategoryTotalsByPeriod.mockResolvedValue([
-      row({ totalAmount: 10, _id: { period: '2026-01' } }),
-      row({ totalAmount: 20, _id: { period: '2026-02' } }),
+      row({ totalCents: 1000, _id: { period: '2026-01' } }),
+      row({ totalCents: 2000, _id: { period: '2026-02' } }),
     ]);
     const service = createCategoryBreakdownService(transactionRepo, createFakeCurrencyService());
 

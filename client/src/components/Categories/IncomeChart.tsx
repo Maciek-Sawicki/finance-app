@@ -25,6 +25,7 @@ import {
 import { CategoriesService } from "@/services/categories";
 import type { MonthlyCategoryStats } from "@/lib/types";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
+import { sumMoney } from "@/lib/money";
 
 const chartColors = [
   "hsl(var(--chart-1))",
@@ -101,14 +102,15 @@ export function StackedIncomeChart() {
       const row: Record<string, number | string> = {
         month: new Date(month + "-01").toLocaleString(locale, { month: "short" }),
       };
-      let otherSum = 0;
+      const otherTotals: number[] = [];
       data.monthlyCategories[month].forEach((c) => {
         if (topCategories.includes(c.name)) {
           row[c.name] = c.total;
         } else {
-          otherSum += c.total;
+          otherTotals.push(c.total);
         }
       });
+      const otherSum = sumMoney(otherTotals);
       if (otherSum > 0) row["Other"] = otherSum;
       return row;
     });
