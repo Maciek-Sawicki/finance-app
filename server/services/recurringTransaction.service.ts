@@ -83,14 +83,19 @@ export const createRecurringTransactionService = (
     return transaction;
   };
 
+  // The schedule's anchor day follows whatever nextDueDate the user sets, so
+  // editing the date re-anchors the rule (see recurringSchedule.ts).
+  const withAnchorDay = (fields: RecurringTransactionInput) =>
+    fields.nextDueDate !== undefined ? { ...fields, anchorDay: new Date(fields.nextDueDate).getUTCDate() } : fields;
+
   const create = async (userId: Id, data: RecurringTransactionInput) => {
     await assertOwnedRefs(userId, data);
-    return repository.create({ ...whitelist(data), userId } as mongoose.AnyKeys<RecurringTransactionAttrs>);
+    return repository.create({ ...withAnchorDay(whitelist(data)), userId } as mongoose.AnyKeys<RecurringTransactionAttrs>);
   };
 
   const update = async (userId: Id, id: Id, data: RecurringTransactionInput) => {
     await assertOwnedRefs(userId, data);
-    const updated = await repository.updateById(userId, id, whitelist(data) as Partial<RecurringTransactionAttrs>);
+    const updated = await repository.updateById(userId, id, withAnchorDay(whitelist(data)) as Partial<RecurringTransactionAttrs>);
     if (!updated) throw domainError("Recurring transaction not found", 404);
     return updated;
   };
@@ -128,7 +133,9 @@ export const createRecurringTransactionService = (
     let dueDate = new Date(rule.nextDueDate);
     let booked = 0;
     while (dueDate <= now && booked < MAX_OCCURRENCES_PER_RUN) {
-      const nextDate = calculateNextDate({ frequency: rule.frequency, customInterval: rule.customInterval, nextDueDate: dueDate });
+      const nextDate = calculateNextDate({
+        frequency: rule.frequency, customInterval: rule.customInterval, anchorDay: rule.anchorDay, nextDueDate: dueDate,
+      });
       if (nextDate <= dueDate) throw new Error(`Schedule for '${rule.name}' does not move forward.`);
 
       const session = await mongooseInstance.startSession();

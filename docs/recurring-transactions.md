@@ -7,7 +7,7 @@ See [Authentication](./auth.md) for what 🔒 requires.
 Recurring transactions are automatically applied by a cron job (`recurringTransactionsJob`, every 10 minutes, guarded by a distributed lock so only one server instance runs it) based on `nextDueDate` and `frequency`:
 
 - Every occurrence due by now is booked, including ones missed while the server was down, each **dated on its own due date** and with the rule's `settled` value.
-- Month-based schedules clamp to the month's length (a rule on the 31st books Feb 28, never skips to March). All date math is in UTC.
+- Month-based schedules (`monthly`, `quarterly`, `yearly`, `everyXMonths`) are anchored to the day of month of the `nextDueDate` you set. They clamp to shorter months and return to the anchor day afterwards: a rule on the 31st books Jan 31, Feb 28, Mar 31, Apr 30. Setting a new `nextDueDate` re-anchors the rule. The anchor (`anchorDay` in responses) is derived by the server and can't be set directly. All date math is in UTC.
 - A rule whose account or category was deleted is switched off (`isActive: false`) instead of failing on every run.
 
 ---

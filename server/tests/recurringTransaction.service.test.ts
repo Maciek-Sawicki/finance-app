@@ -75,13 +75,14 @@ describe('recurringTransaction.service', () => {
 
       const maliciousPayload = {
         name: 'Rent', categoryId: 'cat1', accountId: 'acc1', amount: 1000, frequency: 'monthly',
-        nextDueDate: '2026-02-01', userId: 'attacker', _id: 'forged',
+        nextDueDate: '2026-01-31', userId: 'attacker', _id: 'forged', anchorDay: 5,
       } as unknown as Parameters<typeof service.create>[1];
       await service.create('user1', maliciousPayload);
 
+      // anchorDay comes from nextDueDate, never from the client
       expect(repository.create).toHaveBeenCalledWith({
         name: 'Rent', categoryId: 'cat1', accountId: 'acc1', amount: 1000, frequency: 'monthly',
-        nextDueDate: '2026-02-01', userId: 'user1',
+        nextDueDate: '2026-01-31', anchorDay: 31, userId: 'user1',
       });
     });
 
@@ -109,6 +110,16 @@ describe('recurringTransaction.service', () => {
       await service.update('user1', 'rec1', maliciousPayload);
 
       expect(repository.updateById).toHaveBeenCalledWith('user1', 'rec1', { amount: 1200 });
+    });
+
+    it('re-anchors the schedule when nextDueDate changes', async () => {
+      const repository = createFakeRepository();
+      repository.updateById.mockResolvedValue(recurring());
+      const service = createService(repository);
+
+      await service.update('user1', 'rec1', { nextDueDate: '2026-03-30' });
+
+      expect(repository.updateById).toHaveBeenCalledWith('user1', 'rec1', { nextDueDate: '2026-03-30', anchorDay: 30 });
     });
 
     it('rejects with 404 when the transaction does not belong to the user', async () => {

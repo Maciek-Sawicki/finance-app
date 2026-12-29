@@ -27,6 +27,11 @@ const recurringTransactionSchema = new Schema({
     },
   },
   nextDueDate: { type: Date, required: true },
+  // Day of month the schedule is anchored to, set by the service from
+  // nextDueDate (never by the client). Month-based steps land on this day,
+  // clamped to the month's length, so a rule on the 31st returns to the 31st
+  // after February. Absent on rules created before it existed.
+  anchorDay: { type: Number, min: 1, max: 31 },
   // endDate: { type: Date },
   // repeatCount: { type: Number, default: 0 },
   // maxRepeats: { type: Number },

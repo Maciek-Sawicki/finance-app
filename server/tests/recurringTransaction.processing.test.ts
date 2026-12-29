@@ -50,16 +50,22 @@ const dates = async () =>
 
 describe('recurringTransaction.service.processDue (integration, real MongoDB transactions)', () => {
   it('books every missed occurrence on its own due date, with the rule\'s settled flag, and advances nextDueDate', async () => {
-    const { rule } = await setup();
+    const { userId, account, category } = await setup({ isActive: false }); // only reuse its account/category
+    // Created through the service, like the API does, so anchorDay is set.
+    const rule = await service.create(userId, {
+      name: 'Salary day', categoryId: category._id, accountId: account._id, amount: 1500,
+      frequency: 'monthly', nextDueDate: '2026-01-31', settled: true,
+    });
+    expect(rule.anchorDay).toBe(31);
 
     const booked = await service.processDue(new Date('2026-04-15'));
 
     expect(booked).toBe(3);
-    expect(await dates()).toEqual(['2026-01-31', '2026-02-28', '2026-03-28']);
+    expect(await dates()).toEqual(['2026-01-31', '2026-02-28', '2026-03-31']);
     const transactions = await Transaction.find();
     expect(transactions.every((t) => t.settled === true && t.type === 'expense' && t.amount === 1500)).toBe(true);
     const updated = await RecurringTransaction.findById(rule._id);
-    expect(updated!.nextDueDate.toISOString().slice(0, 10)).toBe('2026-04-28');
+    expect(updated!.nextDueDate.toISOString().slice(0, 10)).toBe('2026-04-30');
   });
 
   it('books nothing twice: a repeated run and two concurrent runs leave one transaction per occurrence', async () => {

@@ -7,7 +7,8 @@ import type { RecurringTransactionAttrs } from "../models/recurringTransaction.m
 // "YYYY-MM-DD" (UTC midnight), and local-time math would shift days depending
 // on the server's time zone.
 
-type ScheduleRule = Pick<RecurringTransactionAttrs, "frequency" | "customInterval" | "nextDueDate">;
+type ScheduleRule = Pick<RecurringTransactionAttrs, "frequency" | "customInterval" | "nextDueDate"> &
+  Partial<Pick<RecurringTransactionAttrs, "anchorDay">>;
 
 const DAY_OF_WEEK: Record<string, number> = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
 const WEEK_OF_MONTH: Record<string, number> = { First: 1, Second: 2, Third: 3, Fourth: 4, Last: -1 };
@@ -23,7 +24,6 @@ const addDays = (date: Date, days: number): Date => {
 // Moves `months` ahead and lands on `day`, clamped to the target month's
 // length - plain setUTCMonth() overflows (Jan 31 + 1 month = Mar 3, skipping
 // February entirely).
-// shortcut: a clamped monthly rule keeps the shorter day afterwards (Jan 31 -> Feb 28 -> Mar 28), store an anchor day on the rule if that matters.
 const addMonths = (date: Date, months: number, day = date.getUTCDate()): Date => {
   const result = new Date(date);
   result.setUTCDate(1);
@@ -50,19 +50,23 @@ const nthWeekdayOfNextMonth = (date: Date, dayOfWeek: string, weekOfMonth: strin
 
 export const calculateNextDate = (rule: ScheduleRule): Date => {
   const current = new Date(rule.nextDueDate);
+  // Month-based steps target the rule's anchor day, not the (possibly
+  // clamped) current day - otherwise Jan 31 -> Feb 28 -> Mar 28 forever.
+  // Rules saved before anchorDay existed fall back to the current day.
+  const anchorDay = rule.anchorDay ?? current.getUTCDate();
 
   switch (rule.frequency) {
     case "daily": return addDays(current, 1);
     case "weekly": return addDays(current, 7);
     case "biweekly": return addDays(current, 14);
-    case "monthly": return addMonths(current, 1);
-    case "quarterly": return addMonths(current, 3);
-    case "yearly": return addMonths(current, 12);
+    case "monthly": return addMonths(current, 1, anchorDay);
+    case "quarterly": return addMonths(current, 3, anchorDay);
+    case "yearly": return addMonths(current, 12, anchorDay);
     case "custom": {
       const c = rule.customInterval ?? {};
       if (c.everyXDays) return addDays(current, c.everyXDays);
       if (c.everyXWeeks) return addDays(current, 7 * c.everyXWeeks);
-      if (c.everyXMonths) return addMonths(current, c.everyXMonths);
+      if (c.everyXMonths) return addMonths(current, c.everyXMonths, anchorDay);
       if (c.dayOfMonth) return addMonths(current, 1, c.dayOfMonth);
       if (c.dayOfWeek && c.weekOfMonth) return nthWeekdayOfNextMonth(current, c.dayOfWeek, c.weekOfMonth);
       break;
