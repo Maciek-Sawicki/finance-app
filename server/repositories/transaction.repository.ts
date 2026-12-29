@@ -166,6 +166,10 @@ export const findRecent = (userId: Id, limit: number) =>
 export const findByImport = (userId: Id, importId: Id) =>
   Transaction.find({ userId, importId }).sort({ date: -1 });
 
+// Just the fields duplicate detection compares, for one account and day range.
+export const findForDuplicateCheck = (userId: Id, accountId: Id, from: Date, to: Date) =>
+  Transaction.find({ userId, accountId, date: { $gte: from, $lt: to } }).select("date type amount").lean();
+
 export const deleteByImport = (userId: Id, importId: Id) =>
   Transaction.updateMany({ userId, importId }, softDeleteUpdate());
 

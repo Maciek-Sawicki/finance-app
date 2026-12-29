@@ -283,6 +283,7 @@ export interface ImportRecord {
   rowCount: number;
   importedCount: number;
   skippedCount: number;
+  duplicateCount?: number; // absent on imports made before duplicate detection
   uploadDate: string;
 }
 

@@ -58,6 +58,12 @@ export default function CsvExample() {
       <CardContent className="space-y-6">
         <CodeBlock title="Format 1 — Values wrapped in quotes" code={example1} />
         <CodeBlock title="Format 2 — Values without quotes" code={example2} />
+        <p className="text-sm text-muted-foreground">
+          Dates: <code>2025-12-01</code> or day-first <code>01.12.2025</code>, <code>01-12-2025</code>, <code>01/12/2025</code>.
+          Amounts: <code>-75.5</code>, <code>-75,50</code> or <code>1 500,00</code>; negative means expense.
+          Columns may also be named <code>data</code>, <code>kwota</code>, <code>opis</code>, and <code>;</code> works as a separator.
+          Rows already on the account (same day, type and amount) are skipped, so re-importing a statement is safe.
+        </p>
       </CardContent>
     </Card>
   );

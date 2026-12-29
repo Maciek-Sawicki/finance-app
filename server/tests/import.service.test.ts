@@ -1,4 +1,4 @@
-import { createImportService, parseCsv } from '../services/import.service.js';
+import { createImportService, decodeCsv, parseAmount, parseCsv, parseDate } from '../services/import.service.js';
 import * as importRepository from '../repositories/import.repository.js';
 import * as transactionRepository from '../repositories/transaction.repository.js';
 import * as accountRepository from '../repositories/account.repository.js';
@@ -14,8 +14,8 @@ describe('parseCsv', () => {
     expect(rowCount).toBe(2);
     expect(errors).toEqual([]);
     expect(transactions).toEqual([
-      { date: new Date('2026-01-01'), amount: 100, type: 'income', description: 'Salary', categoryId: null },
-      { date: new Date('2026-01-02'), amount: 40.5, type: 'expense', description: 'Groceries', categoryId: null },
+      { rowNumber: 1, date: new Date('2026-01-01'), amount: 100, type: 'income', description: 'Salary', categoryId: null },
+      { rowNumber: 2, date: new Date('2026-01-02'), amount: 40.5, type: 'expense', description: 'Groceries', categoryId: null },
     ]);
   });
 
@@ -25,7 +25,7 @@ describe('parseCsv', () => {
     const { transactions } = parseCsv(csv);
 
     expect(transactions).toEqual([
-      { date: new Date('2026-01-01'), amount: 15.5, type: 'expense', description: 'Kawa', categoryId: null },
+      { rowNumber: 1, date: new Date('2026-01-01'), amount: 15.5, type: 'expense', description: 'Kawa', categoryId: null },
     ]);
   });
 
@@ -53,6 +53,13 @@ describe('parseCsv', () => {
     ]);
   });
 
+  it('records an error for a zero amount', () => {
+    const { transactions, errors } = parseCsv('date,amount\n2026-01-01,0,00');
+
+    expect(transactions).toEqual([]);
+    expect(errors).toEqual([{ rowNumber: 1, message: 'Amount is zero' }]);
+  });
+
   it('skips fully blank rows without counting them as errors', () => {
     const csv = 'date,amount,description\n2026-01-01,100,ok\n,,\n';
 
@@ -61,6 +68,64 @@ describe('parseCsv', () => {
     expect(rowCount).toBe(2);
     expect(transactions).toHaveLength(1);
     expect(errors).toEqual([]);
+  });
+});
+
+describe('parseDate', () => {
+  const day = (value: string) => parseDate(value)?.toISOString().slice(0, 10) ?? null;
+
+  it('reads ISO and year-first dates as that calendar day', () => {
+    expect(day('2026-02-01')).toBe('2026-02-01');
+    expect(day('2026-02-01T23:30:00+01:00')).toBe('2026-02-01');
+    expect(day('2026/02/01')).toBe('2026-02-01');
+  });
+
+  it('reads day-first dates the European way, never US month-first', () => {
+    // new Date('01.02.2026') would give January 2 (and in local time)
+    expect(day('01.02.2026')).toBe('2026-02-01');
+    expect(day('1.2.2026')).toBe('2026-02-01');
+    expect(day('31-01-2026')).toBe('2026-01-31');
+    expect(day('31/01/2026')).toBe('2026-01-31');
+  });
+
+  it('returns midnight UTC, so the server\'s time zone never shifts the day', () => {
+    expect(parseDate('01.02.2026')!.toISOString()).toBe('2026-02-01T00:00:00.000Z');
+  });
+
+  it('rejects impossible and unrecognized dates instead of rolling them over', () => {
+    expect(parseDate('31.02.2026')).toBeNull();
+    expect(parseDate('2026-13-01')).toBeNull();
+    expect(parseDate('Feb 1 2026')).toBeNull();
+    expect(parseDate('01.02.26')).toBeNull();
+  });
+});
+
+describe('parseAmount', () => {
+  it.each([
+    ['1500', 1500],
+    ['-75.5', -75.5],
+    ['-15,50', -15.5],
+    ['+20', 20],
+    ['-1 234,56', -1234.56],
+    ['1\u00a0234,56', 1234.56],
+    ['\u221212,00', -12],
+  ])('accepts %j as %d', (value, expected) => {
+    expect(parseAmount(value)).toBe(expected);
+  });
+
+  it.each(['0x10', '1e3', '1.234,56', '1,234.56', '12 zł', 'abc', ''])('rejects %j', (value) => {
+    expect(parseAmount(value)).toBeNull();
+  });
+});
+
+describe('decodeCsv', () => {
+  it('reads UTF-8 and drops a BOM', () => {
+    expect(decodeCsv(Buffer.from('\ufeffopis\nżółć', 'utf-8'))).toBe('opis\nżółć');
+  });
+
+  it('falls back to Windows-1250 for files that are not valid UTF-8', () => {
+    // "Opłata" in Windows-1250 (ł = 0xB3)
+    expect(decodeCsv(Buffer.from([0x4f, 0x70, 0xb3, 0x61, 0x74, 0x61]))).toBe('Opłata');
   });
 });
 
@@ -82,6 +147,7 @@ const createFakeImportRepository = (): ImportRepository =>
 const createFakeTransactionRepository = (): TransactionRepository =>
   ({
     createMany: jest.fn(),
+    findForDuplicateCheck: jest.fn().mockResolvedValue([]),
     findByImport: jest.fn(),
     updateById: jest.fn(),
     bulkUpdateCategories: jest.fn(),
@@ -166,8 +232,34 @@ describe('import.service', () => {
       expect(transactionRepository.createMany).toHaveBeenCalledTimes(1);
       const [txs, txOpts] = transactionRepository.createMany.mock.calls[0]!;
       expect(txs).toHaveLength(1);
-      expect(txs[0]).toMatchObject({ userId: 'user1', accountId: 'acc1', amount: 100, type: 'income' });
+      expect(txs[0]).toMatchObject({ userId: 'user1', accountId: 'acc1', amount: 100, type: 'income', settled: true });
+      expect(txs[0]).not.toHaveProperty('rowNumber');
       expect(txOpts!.session).toBe(importOpts!.session);
+    });
+
+    it('skips rows the account already has (same day, type, amount) and reports them', async () => {
+      const importRepository = createFakeImportRepository();
+      const transactionRepository = createFakeTransactionRepository();
+      transactionRepository.findForDuplicateCheck.mockResolvedValue([
+        { date: new Date('2026-01-02T00:00:00Z'), type: 'expense', amount: 12 },
+      ] as unknown as Awaited<ReturnType<typeof transactionRepository.findForDuplicateCheck>>);
+      const csv = [
+        'date,amount,description',
+        '2026-01-02,-12,Coffee', // matches the existing one
+        '2026-01-02,-12,Coffee', // a second identical coffee - only one exists, so this one is new
+        '2026-01-02,12,Refund', // same amount but income - not a duplicate
+      ].join('\n');
+      const service = createService(importRepository, transactionRepository);
+
+      await service.create('user1', { accountId: 'acc1', file: fakeFile(Buffer.from(csv), 'a.csv') });
+
+      expect(transactionRepository.findForDuplicateCheck).toHaveBeenCalledWith(
+        'user1', 'acc1', new Date('2026-01-02T00:00:00Z'), new Date('2026-01-03T00:00:00Z')
+      );
+      const [importData] = importRepository.create.mock.calls[0]!;
+      expect(importData).toMatchObject({ importedCount: 2, duplicateCount: 1, duplicateRows: [1] });
+      const [txs] = transactionRepository.createMany.mock.calls[0]!;
+      expect(txs.map((t) => [t.type, t.amount])).toEqual([['expense', 12], ['income', 12]]);
     });
 
     it('does not call createMany when every row failed to parse', async () => {

@@ -11,7 +11,7 @@ import * as transactionRepository from "../repositories/transaction.repository.j
 import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
-import { roundMoney } from "../libs/utils/money.js";
+import { roundMoney, toCents } from "../libs/utils/money.js";
 
 type ImportRepository = typeof importRepository;
 type TransactionRepository = typeof transactionRepository;
@@ -21,6 +21,7 @@ type CategoryRepository = typeof categoryRepository;
 const domainError = (message: string, status: number): Error => Object.assign(new Error(message), { status });
 
 interface ParsedTransaction {
+  rowNumber: number;
   date: Date;
   amount: number;
   type: "income" | "expense";
@@ -38,6 +39,47 @@ interface ParseCsvResult {
   transactions: ParsedTransaction[];
   errors: ParseRowError[];
 }
+
+// Bank exports are often Windows-1250 (Polish banks), not UTF-8. Decoding
+// those as UTF-8 turns every "ą"/"ł" into U+FFFD, so a file that isn't valid
+// UTF-8 is read as Windows-1250 instead. A UTF-8 BOM is dropped either way.
+export const decodeCsv = (buffer: Buffer): string => {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    return new TextDecoder("windows-1250").decode(buffer);
+  }
+};
+
+const toUtcDay = (year: number, month: number, day: number): Date | null => {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC rolls 31.02 over into March - reject instead of guessing.
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+};
+
+// Explicit formats only, never new Date(string): that reads "01.02.2026"
+// US-style as January 2 in the server's local time zone, silently booking a
+// 1 February transaction on 1 January. Accepted: ISO "2026-02-01" (a time
+// part after it is ignored), "2026/02/01", and day-first "01.02.2026",
+// "01-02-2026", "01/02/2026" as Polish banks write them. Result is the
+// day at UTC midnight, like dates entered in the app.
+export const parseDate = (value: string): Date | null => {
+  const ymd = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ].*)?$/.exec(value);
+  if (ymd) return toUtcDay(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
+  const dmy = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(value);
+  if (dmy) return toUtcDay(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
+  return null;
+};
+
+// "-1 234,56", "1500", "+75.5". Spaces (incl. non-breaking) are allowed as
+// thousands separators, and either "," or "." as the decimal separator.
+// Anything else Number() would happily accept ("0x10", "1e3", "1.234,56") is
+// rejected rather than imported as a wrong amount.
+export const parseAmount = (value: string): number | null => {
+  const compact = value.replace(/\s/g, "").replace(/^\u2212/, "-"); // \s includes non-breaking spaces
+  if (!/^[+-]?\d+(?:[.,]\d+)?$/.test(compact)) return null;
+  return Number(compact.replace(",", "."));
+};
 
 // Pure - no I/O - so it's testable without a database. Kept as a named
 // export for that reason even though createImportService is the only caller.
@@ -60,24 +102,29 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
     if (!row || Object.values(row).every((v) => v === "")) return;
 
     const dateStr = row["date"] || row["data"];
-    let amountStr = row["amount"] || row["kwota"];
+    const amountStr = row["amount"] || row["kwota"];
     const description = row["description"] || row["opis"] || "";
+    const rowNumber = index + 1;
 
     if (!dateStr || !amountStr) {
-      errors.push({ rowNumber: index + 1, message: "Missing date or amount" });
+      errors.push({ rowNumber, message: "Missing date or amount" });
       return;
     }
 
-    amountStr = amountStr.replace(",", ".");
-    const amountNum = Number(amountStr);
-    const date = new Date(dateStr);
+    const date = parseDate(dateStr);
+    const amountNum = parseAmount(amountStr);
 
-    if (!date.getTime() || isNaN(amountNum)) {
-      errors.push({ rowNumber: index + 1, message: "Invalid date or amount format" });
+    if (!date || amountNum === null) {
+      errors.push({ rowNumber, message: "Invalid date or amount format" });
+      return;
+    }
+    if (toCents(amountNum) === 0) {
+      errors.push({ rowNumber, message: "Amount is zero" });
       return;
     }
 
     transactions.push({
+      rowNumber,
       date,
       amount: roundMoney(Math.abs(amountNum)),
       type: amountNum < 0 ? "expense" : "income",
@@ -88,6 +135,10 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
 
   return { rowCount: rows.length, transactions, errors };
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const duplicateKey = (t: { date: Date; type: string; amount: number }) =>
+  `${new Date(t.date).toISOString().slice(0, 10)}|${t.type}|${toCents(t.amount)}`;
 
 interface CreateImportInput {
   accountId?: Id;
@@ -101,6 +152,38 @@ export const createImportService = (
   categoryRepository: CategoryRepository,
   mongooseInstance: MongooseSessionFactory = mongoose
 ) => {
+  // A row is a duplicate when the account already has a transaction on the
+  // same day with the same type and amount - whether it came from an earlier
+  // import (overlapping statements, the same file twice) or was entered by
+  // hand, a transfer or a recurring rule. Matches are counted, not just
+  // checked for existence: two identical 12.00 coffees in the file against
+  // one already on the account imports exactly one. The description isn't
+  // compared, because hand-entered ones never match the bank's wording.
+  // shortcut: two imports of the same file running at the same moment can both miss each other's rows, add a unique index on a row fingerprint if that ever matters.
+  const splitOffDuplicates = async (userId: Id, accountId: Id, parsed: ParsedTransaction[]) => {
+    if (parsed.length === 0) return { fresh: parsed, duplicateRows: [] as number[] };
+
+    const times = parsed.map((t) => t.date.getTime());
+    const existing = await transactionRepository.findForDuplicateCheck(
+      userId, accountId, new Date(Math.min(...times)), new Date(Math.max(...times) + DAY_MS)
+    );
+    const available = new Map<string, number>();
+    for (const t of existing) available.set(duplicateKey(t), (available.get(duplicateKey(t)) ?? 0) + 1);
+
+    const fresh: ParsedTransaction[] = [];
+    const duplicateRows: number[] = [];
+    for (const t of parsed) {
+      const left = available.get(duplicateKey(t)) ?? 0;
+      if (left > 0) {
+        available.set(duplicateKey(t), left - 1);
+        duplicateRows.push(t.rowNumber);
+      } else {
+        fresh.push(t);
+      }
+    }
+    return { fresh, duplicateRows };
+  };
+
   const create = async (userId: Id, { accountId, file }: CreateImportInput) => {
     if (!accountId) throw domainError("Missing accountId", 400);
     if (!file) throw domainError("No file uploaded", 400);
@@ -108,7 +191,8 @@ export const createImportService = (
     const account = await accountRepository.findById(userId, accountId);
     if (!account) throw domainError("Account not found.", 404);
 
-    const { rowCount, transactions, errors } = parseCsv(file.buffer.toString("utf-8"));
+    const { rowCount, transactions: parsed, errors } = parseCsv(decodeCsv(file.buffer));
+    const { fresh: transactions, duplicateRows } = await splitOffDuplicates(userId, accountId, parsed);
     const importId = new mongoose.Types.ObjectId();
 
     const session = await mongooseInstance.startSession();
@@ -125,6 +209,8 @@ export const createImportService = (
             rowCount,
             importedCount: transactions.length,
             skippedCount: errors.length,
+            duplicateCount: duplicateRows.length,
+            duplicateRows,
             importErrors: errors,
           },
           { session }
@@ -132,7 +218,9 @@ export const createImportService = (
 
         if (transactions.length > 0) {
           await transactionRepository.createMany(
-            transactions.map((t) => ({ ...t, userId, accountId, importId })),
+            // Statement rows are already booked by the bank, so they count
+            // toward the balance (settled) straight away.
+            transactions.map(({ rowNumber: _rowNumber, ...t }) => ({ ...t, settled: true, userId, accountId, importId })),
             { session }
           );
         }

@@ -6,7 +6,7 @@ export const createImport = asyncHandler(async (req, res) => {
     accountId: req.body.accountId,
     file: req.file,
   });
-  res.json({ message: "Import completed", import: importRecord });
+  res.status(201).json({ message: "Import completed", import: importRecord });
 });
 
 export const getUserImports = asyncHandler(async (req, res) => {

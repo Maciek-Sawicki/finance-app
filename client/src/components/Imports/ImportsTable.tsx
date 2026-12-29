@@ -345,6 +345,9 @@ export default function ImportsTable({ refreshFlag }: Props) {
               </TableCell>
               <TableCell>
                 {imp.importedCount} / {imp.rowCount}
+                {(imp.duplicateCount ?? 0) > 0 && (
+                  <span className="text-muted-foreground"> ({imp.duplicateCount} already on the account)</span>
+                )}
               </TableCell>
 
               <TableCell>

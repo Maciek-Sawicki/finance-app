@@ -69,6 +69,35 @@ describe('import.service (integration, real MongoDB transaction)', () => {
     expect(transactions.every((t) => t.userId.toString() === userId.toString())).toBe(true);
   });
 
+  it('importing the same statement twice, or an overlapping one, adds each bank row only once', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const accountId = new mongoose.Types.ObjectId();
+    await createAccount(userId, accountId);
+    const service = createImportService(importRepository, transactionRepository, accountRepository, categoryRepository);
+    const january = 'data;kwota;opis\n02.01.2026;-12,00;Kawa\n02.01.2026;-12,00;Kawa\n15.01.2026;3 000,00;Pensja';
+    const overlap = 'data;kwota;opis\n15.01.2026;3 000,00;Pensja\n01.02.2026;-49,99;Abonament';
+
+    const first = await service.create(userId, { accountId, file: csvFile(january) });
+    const again = await service.create(userId, { accountId, file: csvFile(january) });
+    const next = await service.create(userId, { accountId, file: csvFile(overlap) });
+
+    expect([first!.importedCount, first!.duplicateCount]).toEqual([3, 0]);
+    expect([again!.importedCount, again!.duplicateCount, again!.duplicateRows]).toEqual([0, 3, [1, 2, 3]]);
+    expect([next!.importedCount, next!.duplicateCount, next!.duplicateRows]).toEqual([1, 1, [1]]);
+
+    const stored = await Transaction.find({ accountId }).sort({ date: 1 });
+    expect(stored.map((t) => [t.date.toISOString().slice(0, 10), t.type, t.amount])).toEqual([
+      ['2026-01-02', 'expense', 12],
+      ['2026-01-02', 'expense', 12],
+      ['2026-01-15', 'income', 3000],
+      ['2026-02-01', 'expense', 49.99],
+    ]);
+
+    // Statement rows are booked, so they count toward the balance.
+    const balance = await transactionRepository.aggregateAccountBalance(userId, accountId);
+    expect(balance!.incomeSettledCents - balance!.expenseSettledCents).toBe(300000 - 2400 - 4999);
+  });
+
   it('rolls back the Import record when writing the transactions fails', async () => {
     const userId = new mongoose.Types.ObjectId();
     const accountId = new mongoose.Types.ObjectId();

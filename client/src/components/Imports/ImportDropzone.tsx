@@ -48,9 +48,13 @@ export default function ImportDropzone({
     setSuccess(null);
 
     try {
-      await ImportService.uploadCsv(accountId, file);
+      const { import: result } = await ImportService.uploadCsv(accountId, file);
       setFile(null);
-      setSuccess("Upload successful! Transactions have been imported.");
+      const notes = [
+        (result.duplicateCount ?? 0) > 0 && `${result.duplicateCount} skipped as already on the account`,
+        result.skippedCount > 0 && `${result.skippedCount} invalid rows skipped`,
+      ].filter(Boolean);
+      setSuccess(`Imported ${result.importedCount} of ${result.rowCount} rows.${notes.length ? ` ${notes.join(", ")}.` : ""}`);
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";

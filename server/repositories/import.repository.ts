@@ -3,7 +3,7 @@ import Import, { type ImportAttrs } from "../models/import.model.js";
 import { softDeleteUpdate } from "../models/plugins/softDelete.plugin.js";
 import type { Id, SessionOption } from "../types/common.js";
 
-const LIST_FIELDS = "_id accountId fileName status rowCount importedCount skippedCount createdAt uploadDate";
+const LIST_FIELDS = "_id accountId fileName status rowCount importedCount skippedCount duplicateCount createdAt uploadDate";
 
 export const findByUser = (userId: Id) =>
   Import.find({ userId }).sort({ createdAt: -1 }).select(LIST_FIELDS).lean();

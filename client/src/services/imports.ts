@@ -2,7 +2,7 @@ import api from "@/lib/api";
 import type { ImportRecord, ImportTransaction } from "@/lib/types";
 
 export const ImportService = {
-  uploadCsv: async (accountId: string, file: File) => {
+  uploadCsv: async (accountId: string, file: File): Promise<{ message: string; import: ImportRecord }> => {
     const formData = new FormData();
     formData.append("accountId", accountId);
     formData.append("file", file);

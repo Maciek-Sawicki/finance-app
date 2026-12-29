@@ -39,6 +39,14 @@ const importSchema = new Schema({
     required: true,
     min: 0,
   },
+  // Rows skipped because the account already had a matching transaction
+  // (same day, type and amount) - see import.service.ts.
+  duplicateCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  duplicateRows: [Number],
   importErrors: [{
     rowNumber: Number,
     message: String,
