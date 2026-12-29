@@ -40,6 +40,10 @@ export const aggregateBalancesByAccount = async (userId: Id) => {
 export const deleteByAccount = (userId: Id, accountId: Id) =>
   Transaction.updateMany({ userId, accountId }, softDeleteUpdate());
 
+// Both legs of a transfer - they're only ever removed together.
+export const deleteByTransfer = (userId: Id, transferId: Id, { session }: SessionOption = {}) =>
+  Transaction.updateMany({ userId, transferId }, softDeleteUpdate(), { session });
+
 // Settled expense total for a category within a date range, grouped by
 // account currency - a category's transactions are normally all in one
 // currency, but this stays correct for the multi-account case without a
@@ -52,6 +56,7 @@ export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, sta
         categoryId,
         type: "expense",
         settled: true,
+        transferId: null,
         date: { $gte: startDate, $lte: endDate },
       },
     },
@@ -62,10 +67,12 @@ export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, sta
 
 // Settled, non-excluded totals grouped by month/type/currency for the
 // dashboard summary - one aggregation instead of loading every transaction
-// into Node and converting currency per row.
+// into Node and converting currency per row. Transfer legs are money moving
+// between the user's own accounts, not income/expense, so they're left out
+// here and in the other statistics below (they still count toward balances).
 export const aggregateMonthlySummary = (userId: Id) =>
   Transaction.aggregate<{ _id: { month: string; type: string; currency: string | null }; totalAmount: number }>([
-    { $match: { userId, exclude: { $ne: true }, settled: true } },
+    { $match: { userId, exclude: { $ne: true }, settled: true, transferId: null } },
     { $lookup: { from: "accounts", localField: "accountId", foreignField: "_id", as: "account" } },
     { $unwind: { path: "$account", preserveNullAndEmptyArrays: true } },
     {
@@ -89,7 +96,7 @@ export interface CategoryPeriodTotalRow {
 // pipeline serves both instead of keeping two ~30-line copies in sync.
 export const aggregateCategoryTotalsByPeriod = (userId: Id, type: string, dateFormat: "%Y-%m" | "%Y") =>
   Transaction.aggregate<CategoryPeriodTotalRow>([
-    { $match: { userId, type, exclude: { $ne: true }, settled: true } },
+    { $match: { userId, type, exclude: { $ne: true }, settled: true, transferId: null } },
     { $lookup: { from: "categories", localField: "categoryId", foreignField: "_id", as: "category" } },
     { $unwind: { path: "$category", preserveNullAndEmptyArrays: true } },
     { $match: { $or: [{ "category.type": { $ne: "transfer" } }, { category: null }] } },

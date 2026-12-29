@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import * as transactionRepository from "../repositories/transaction.repository.js";
 import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
+import * as transferService from "./transfer.service.js";
+import type { TransferService } from "./transfer.service.js";
 import type { TransactionAttrs } from "../models/transaction.model.js";
 import type { Id } from "../types/common.js";
 
@@ -10,6 +12,11 @@ type AccountRepository = typeof accountRepository;
 type CategoryRepository = typeof categoryRepository;
 
 const domainError = (message: string, status: number): Error => Object.assign(new Error(message), { status });
+
+// Fields that must stay identical on both legs of a transfer (they decide
+// each account's balance), so they can't be changed on one leg alone.
+const TRANSFER_LOCKED_FIELDS = ["categoryId", "accountId", "type", "amount", "date", "settled"] as const;
+const TRANSFER_LEG_ERROR = "This transaction is part of a transfer - delete the transfer and create it again instead.";
 
 interface TransactionInput {
   categoryId?: Id;
@@ -35,7 +42,8 @@ export interface ListQuery {
 export const createTransactionService = (
   transactionRepository: TransactionRepository,
   accountRepository: AccountRepository,
-  categoryRepository: CategoryRepository
+  categoryRepository: CategoryRepository,
+  transfers: Pick<TransferService, "remove"> = transferService
 ) => {
   // accountId/categoryId come from the client - without checking they
   // actually belong to this user, a caller could write a transaction onto
@@ -72,6 +80,11 @@ export const createTransactionService = (
   // Only these fields may be changed by a client - accepting the raw request
   // body here would let a caller overwrite userId/transferId/importId.
   const update = async (userId: Id, transactionId: Id, data: TransactionInput) => {
+    if (TRANSFER_LOCKED_FIELDS.some((field) => data[field] !== undefined)) {
+      const existing = await transactionRepository.findById(userId, transactionId);
+      if (existing?.transferId) throw domainError(TRANSFER_LEG_ERROR, 400);
+    }
+
     await assertOwnedRefs(userId, data);
 
     const updateData: TransactionInput = {};
@@ -87,10 +100,20 @@ export const createTransactionService = (
     return transactionRepository.updateById(userId, transactionId, updateData as mongoose.UpdateQuery<TransactionAttrs>);
   };
 
-  const remove = async (userId: Id, transactionId: Id) =>
-    Boolean(await transactionRepository.deleteById(userId, transactionId));
+  // Deleting either leg of a transfer deletes the whole transfer.
+  const remove = async (userId: Id, transactionId: Id) => {
+    const existing = await transactionRepository.findById(userId, transactionId);
+    if (!existing) return false;
+    if (existing.transferId) return transfers.remove(userId, existing.transferId);
+    return Boolean(await transactionRepository.deleteById(userId, transactionId));
+  };
 
-  const toggleSettled = (userId: Id, transactionId: Id) => transactionRepository.toggleSettledById(userId, transactionId);
+  const toggleSettled = async (userId: Id, transactionId: Id) => {
+    const existing = await transactionRepository.findById(userId, transactionId);
+    if (!existing) return null;
+    if (existing.transferId) throw domainError(TRANSFER_LEG_ERROR, 400);
+    return transactionRepository.toggleSettledById(userId, transactionId);
+  };
 
   const list = async (userId: Id, query: ListQuery = {}) => {
     const { startDate, endDate, type, categoryId, accountId, page, limit } = query;

@@ -137,7 +137,23 @@ export const createTransferService = (
     return { transfer, transactions: [expenseTransaction, incomeTransaction] };
   };
 
-  return { create };
+  // Removes the Transfer and both of its legs together - deleting only one
+  // leg would leave money appearing on (or vanishing from) the other account.
+  const remove = async (userId: Id, transferId: Id): Promise<boolean> => {
+    const session = await mongooseInstance.startSession();
+    let deleted = false;
+    try {
+      await session.withTransaction(async () => {
+        await transactionRepository.deleteByTransfer(userId, transferId, { session });
+        deleted = Boolean(await transferRepository.deleteById(userId, transferId, { session }));
+      });
+    } finally {
+      await session.endSession();
+    }
+    return deleted;
+  };
+
+  return { create, remove };
 };
 
 const defaultService = createTransferService(
@@ -148,4 +164,6 @@ const defaultService = createTransferService(
   exchangeRateService
 );
 
-export const { create } = defaultService;
+export type TransferService = ReturnType<typeof createTransferService>;
+
+export const { create, remove } = defaultService;

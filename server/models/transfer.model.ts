@@ -1,4 +1,5 @@
 import mongoose, { Schema, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { softDeletePlugin, type SoftDeleteAttrs } from "./plugins/softDelete.plugin.js";
 
 const transferSchema = new Schema({
   userId: {
@@ -35,8 +36,10 @@ const transferSchema = new Schema({
   timestamps: true,
 });
 
-export type TransferAttrs = InferSchemaType<typeof transferSchema>;
+transferSchema.plugin(softDeletePlugin);
+
+export type TransferAttrs = InferSchemaType<typeof transferSchema> & SoftDeleteAttrs;
 export type TransferDocument = HydratedDocument<TransferAttrs>;
 
-const Transfer = mongoose.model("Transfer", transferSchema);
+const Transfer = mongoose.model<TransferAttrs>("Transfer", transferSchema);
 export default Transfer;

@@ -131,8 +131,11 @@ export const TransactionsTable = ({
     fetchTransactions();
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this transaction?")) return;
+  const handleDelete = async (id: string, isTransfer: boolean) => {
+    const message = isTransfer
+      ? "This transaction is part of a transfer. Deleting it deletes both sides of the transfer. Continue?"
+      : "Are you sure you want to delete this transaction?";
+    if (!confirm(message)) return;
     await TransactionsService.delete(id);
     fetchTransactions();
     onUpdated?.();
@@ -216,6 +219,7 @@ export const TransactionsTable = ({
       cell: ({ row }) => (
         <Switch
           checked={row.original.settled}
+          disabled={Boolean(row.original.transferId)}
           onCheckedChange={(checked) =>
             handleToggleSettled(row.original._id, checked)
           }
@@ -262,15 +266,18 @@ export const TransactionsTable = ({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel><span>Actions</span></DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={() => {
-                setEditingTransaction(row.original);
-                setEditDialogOpen(true);
-              }}
-            >
-              Edit
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleDelete(row.original._id)}>
+            {/* Transfer legs can't be edited one side at a time - delete and recreate instead */}
+            {!row.original.transferId && (
+              <DropdownMenuItem
+                onClick={() => {
+                  setEditingTransaction(row.original);
+                  setEditDialogOpen(true);
+                }}
+              >
+                Edit
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={() => handleDelete(row.original._id, Boolean(row.original.transferId))}>
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>

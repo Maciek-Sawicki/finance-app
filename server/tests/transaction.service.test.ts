@@ -32,8 +32,12 @@ const createFakeAccountRepository = (): AccountRepository =>
 const createFakeCategoryRepository = (): CategoryRepository =>
   ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1' }) } as unknown as CategoryRepository);
 
-const createService = (repo: TransactionRepository) =>
-  createTransactionService(repo, createFakeAccountRepository(), createFakeCategoryRepository());
+const createFakeTransfers = () => ({ remove: jest.fn().mockResolvedValue(true) });
+
+const createService = (repo: TransactionRepository, transfers = createFakeTransfers()) =>
+  createTransactionService(repo, createFakeAccountRepository(), createFakeCategoryRepository(), transfers);
+
+const transferLeg = { _id: 'tx1', transferId: 'transfer1' } as unknown as TransactionDoc;
 
 describe('transaction.service', () => {
   describe('create', () => {
@@ -78,6 +82,26 @@ describe('transaction.service', () => {
   });
 
   describe('update', () => {
+    it('rejects with 400 when changing a balance-affecting field on a transfer leg', async () => {
+      const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue(transferLeg);
+      const service = createService(repo);
+
+      await expect(service.update('user1', 'tx1', { amount: 5 })).rejects.toMatchObject({ status: 400 });
+      expect(repo.updateById).not.toHaveBeenCalled();
+    });
+
+    it('still lets a transfer leg\'s description and exclude flag be edited', async () => {
+      const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue(transferLeg);
+      repo.updateById.mockResolvedValue(transferLeg);
+      const service = createService(repo);
+
+      await service.update('user1', 'tx1', { description: 'rent share', exclude: true });
+
+      expect(repo.updateById).toHaveBeenCalledWith('user1', 'tx1', { description: 'rent share', exclude: true });
+    });
+
     it('only forwards whitelisted fields, dropping anything else the caller sent', async () => {
       const repo = createFakeTransactionRepository();
       repo.updateById.mockResolvedValue({ _id: 'tx1' } as unknown as TransactionDoc);
@@ -114,20 +138,33 @@ describe('transaction.service', () => {
   });
 
   describe('remove', () => {
-    it('returns false when nothing was deleted', async () => {
+    it('returns false when the transaction does not exist', async () => {
       const repo = createFakeTransactionRepository();
-      repo.deleteById.mockResolvedValue(null);
+      repo.findById.mockResolvedValue(null);
       const service = createService(repo);
 
       expect(await service.remove('user1', 'missing')).toBe(false);
+      expect(repo.deleteById).not.toHaveBeenCalled();
     });
 
     it('returns true when a document was deleted', async () => {
       const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue({ _id: 'tx1', transferId: null } as unknown as TransactionDoc);
       repo.deleteById.mockResolvedValue({ _id: 'tx1' } as unknown as TransactionDoc);
       const service = createService(repo);
 
       expect(await service.remove('user1', 'tx1')).toBe(true);
+    });
+
+    it('deletes the whole transfer when the transaction is one of its legs', async () => {
+      const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue(transferLeg);
+      const transfers = createFakeTransfers();
+      const service = createService(repo, transfers);
+
+      expect(await service.remove('user1', 'tx1')).toBe(true);
+      expect(transfers.remove).toHaveBeenCalledWith('user1', 'transfer1');
+      expect(repo.deleteById).not.toHaveBeenCalled();
     });
   });
 
@@ -172,8 +209,18 @@ describe('transaction.service', () => {
   });
 
   describe('toggleSettled', () => {
+    it('rejects with 400 on a transfer leg', async () => {
+      const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue(transferLeg);
+      const service = createService(repo);
+
+      await expect(service.toggleSettled('user1', 'tx1')).rejects.toMatchObject({ status: 400 });
+      expect(repo.toggleSettledById).not.toHaveBeenCalled();
+    });
+
     it('delegates to the repository\'s atomic toggle', async () => {
       const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue({ _id: 'tx1', transferId: null } as unknown as TransactionDoc);
       repo.toggleSettledById.mockResolvedValue({ _id: 'tx1', settled: true } as unknown as TransactionDoc);
       const service = createService(repo);
 

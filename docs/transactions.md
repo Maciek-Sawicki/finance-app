@@ -56,6 +56,8 @@ Create a transfer between two accounts — writes two linked transactions (an ex
 
 **Response `201`** — `{ message, transfer, transactions: [expenseTransaction, incomeTransaction] }`
 
+Both legs carry the transfer's id in `transferId`. They count toward account balances but are left out of income/expense statistics (dashboard summary, category breakdown, budget spending). A transfer is managed as a whole: see the transfer-leg notes under `PUT /:id`, `DELETE /:id` and `PATCH /:id/toggle-settled`.
+
 ---
 
 ## GET /
@@ -95,16 +97,20 @@ Get a single transaction by ID. `404` if not found/not owned.
 
 Update a transaction. Any subset of the `POST /` body fields. `accountId`/`categoryId`, if sent, must belong to the caller (`404` otherwise); `type` and `amount`, if sent, are validated the same way as on create (`400` if invalid).
 
+On a transfer leg (`transferId` set), only `description` and `exclude` may be changed. Sending `categoryId`, `accountId`, `type`, `amount`, `date` or `settled` returns `400`. Delete the transfer and create it again instead.
+
 ---
 
 ## DELETE /:id
 
 Soft-deletes the transaction (hidden from every read, not physically removed).
 
+If the transaction is a transfer leg, the whole transfer is deleted in one MongoDB transaction: the `Transfer` record and both legs.
+
 ---
 
 ## PATCH /:id/toggle-settled
 
-Toggle the `settled` status of a transaction.
+Toggle the `settled` status of a transaction. Returns `400` for a transfer leg.
 
 **Response `200`** — `{ message, transaction }`

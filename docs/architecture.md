@@ -16,7 +16,7 @@ Services that need dependencies (another repository, the currency-conversion ser
 
 ## Soft delete
 
-`models/plugins/softDelete.plugin.ts` is applied to every model that supports deletion (Account, Transaction, Budget, Category, Import, RecurringTransaction — not Transfer, which has no delete endpoint at all). It adds `isDeleted`/`deletedAt` fields and Mongoose query middleware that automatically excludes deleted documents from `find`/`findOne`/`countDocuments`/`updateMany`/`updateOne`/aggregation pipelines, unless a query explicitly filters on `isDeleted` itself.
+`models/plugins/softDelete.plugin.ts` is applied to every model that supports deletion (Account, Transaction, Budget, Category, Import, RecurringTransaction, Transfer). It adds `isDeleted`/`deletedAt` fields and Mongoose query middleware that automatically excludes deleted documents from `find`/`findOne`/`countDocuments`/`updateMany`/`updateOne`/aggregation pipelines, unless a query explicitly filters on `isDeleted` itself.
 
 This means:
 - Repositories' `deleteById`-style methods don't remove documents — they set `isDeleted: true` via `softDeleteUpdate()`.
@@ -26,7 +26,13 @@ This means:
 
 ## Multi-document writes
 
-Sign-up (`auth.service.ts`) and transfers (`transfer.service.ts`) each write multiple related documents (User + default Categories + Settings; a Transfer + two linked Transactions) inside a single Mongo session/transaction (`session.withTransaction(...)`), so a failure partway through rolls everything back instead of leaving a partial record behind. This requires MongoDB running as a replica set (or Atlas, which always is one) — a plain standalone `mongod` can't run multi-document transactions.
+Sign-up (`auth.service.ts`) and transfers (`transfer.service.ts`) each write multiple related documents (User + default Categories + Settings; a Transfer + two linked Transactions) inside a single Mongo session/transaction (`session.withTransaction(...)`), so a failure partway through rolls everything back instead of leaving a partial record behind. Deleting a transfer (`DELETE /transactions/:id` on either leg) soft-deletes the Transfer and both legs in one transaction the same way. This requires MongoDB running as a replica set (or Atlas, which always is one) — a plain standalone `mongod` can't run multi-document transactions.
+
+## Transfers
+
+A transfer is a `Transfer` record plus two legs: an expense on the source account and an income on the destination, both carrying `transferId`. The legs are never changed one at a time. Balance-affecting edits (`amount`, `accountId`, `type`, `categoryId`, `date`, `settled`) and the settled toggle are rejected on a leg, and deleting either leg deletes the whole transfer. Legs count toward account balances, but statistics (monthly summary, category breakdown, budget spending) filter them out by `transferId: null`, because moving money between your own accounts is neither income nor expense. Filtering on the link rather than on the "Transfer" category's type means existing data needs no migration.
+
+Deleting an account soft-deletes only that account's own legs. The other account keeps its leg, because that money really did arrive in (or leave) the account that still exists.
 
 ## Cron jobs
 

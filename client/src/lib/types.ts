@@ -94,6 +94,7 @@ export interface Transaction {
   settled: boolean;
   exclude: boolean;
   description?: string;
+  transferId?: string | null;
   createdAt: string; 
   updatedAt: string; 
   __v: number;

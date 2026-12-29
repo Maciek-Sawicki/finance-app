@@ -112,4 +112,61 @@ describe('transfer.service (integration, real MongoDB transaction)', () => {
     expect(await Transaction.countDocuments()).toBe(4);
     expect(await Category.countDocuments({ userId, name: 'Transfer' })).toBe(1);
   });
+
+  it('remove soft-deletes the Transfer and both legs together, and only for the owner', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const [from, to] = await Promise.all([
+      createAccount({ userId, name: 'Checking' }),
+      createAccount({ userId, name: 'Savings' }),
+    ]);
+    const service = createTransferService(
+      accountRepository, categoryRepository, transactionRepository, transferRepository, fakeCurrencyService
+    );
+    const { transfer } = await service.create(userId, { fromAccountId: from!._id, toAccountId: to!._id, amount: 50 });
+
+    expect(await service.remove(new mongoose.Types.ObjectId(), transfer._id)).toBe(false);
+    expect(await Transaction.countDocuments()).toBe(2);
+
+    expect(await service.remove(userId, transfer._id)).toBe(true);
+    expect(await Transfer.countDocuments()).toBe(0);
+    expect(await Transaction.countDocuments()).toBe(0);
+    expect(await Transaction.countDocuments({ isDeleted: true })).toBe(2);
+  });
+
+  it('transfer legs move account balances but are left out of income/expense statistics', async () => {
+    const userId = new mongoose.Types.ObjectId();
+    const [from, to] = await Promise.all([
+      createAccount({ userId, name: 'Checking', startingBalance: 100 }),
+      createAccount({ userId, name: 'Savings' }),
+    ]);
+    const service = createTransferService(
+      accountRepository, categoryRepository, transactionRepository, transferRepository, fakeCurrencyService
+    );
+    const { transactions } = await service.create(userId, { fromAccountId: from!._id, toAccountId: to!._id, amount: 50 });
+    // A real expense in the same "Transfer" category must still count - the
+    // filter is on the transfer link, not on the category.
+    await Transaction.create({
+      userId, accountId: from!._id, categoryId: transactions[0]!.categoryId, type: 'expense', amount: 10, settled: true,
+    });
+
+    const balances = await transactionRepository.aggregateBalancesByAccount(userId);
+    expect(balances.get(from!._id.toString())!.expenseSettled).toBe(60);
+    expect(balances.get(to!._id.toString())!.incomeSettled).toBe(50);
+
+    const monthly = await transactionRepository.aggregateMonthlySummary(userId);
+    expect(monthly.map((r) => [r._id.type, r.totalAmount])).toEqual([['expense', 10]]);
+
+    const [expenseByCategory, incomeByCategory] = await Promise.all([
+      transactionRepository.aggregateCategoryTotalsByPeriod(userId, 'expense', '%Y'),
+      transactionRepository.aggregateCategoryTotalsByPeriod(userId, 'income', '%Y'),
+    ]);
+    expect(expenseByCategory.map((r) => r.totalAmount)).toEqual([10]);
+    expect(incomeByCategory).toEqual([]);
+
+    const year = new Date().getFullYear();
+    const spend = await transactionRepository.aggregateCategorySpendByCurrency(
+      userId, transactions[0]!.categoryId!, new Date(year - 1, 0, 1), new Date(year + 1, 0, 1)
+    );
+    expect(spend.map((r) => r.total)).toEqual([10]);
+  });
 });

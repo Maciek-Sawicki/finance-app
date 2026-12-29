@@ -10,7 +10,7 @@ Base path: `/api/summary`
 
 ### GET /dashboard-summary
 
-Per-month income/expense/profit totals across all accounts, for every month that has settled, non-excluded transactions.
+Per-month income/expense/profit totals across all accounts, for every month that has settled, non-excluded transactions. Transfer legs (`transferId` set) are not counted.
 
 **Query params**
 | Param | Required | Description |
@@ -60,7 +60,7 @@ Top-spending (or top-earning) categories per period, converted into a target cur
 }
 ```
 
-Transactions in a `"transfer"`-type category are excluded (transfers between your own accounts aren't spending). Transactions with no category are grouped under `categoryId: "Uncategorized"`.
+Transfer legs (`transferId` set) and transactions in a `"transfer"`-type category are excluded (transfers between your own accounts aren't spending). Transactions with no category are grouped under `categoryId: "Uncategorized"`.
 
 ### GET /top-yearly-categories
 
