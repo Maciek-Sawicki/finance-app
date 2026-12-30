@@ -12,6 +12,7 @@ import {
   FileUp,
 } from "lucide-react";
 
+import { Link, useLocation } from "react-router-dom";
 import { NavMain } from "@/components/Navigation/NavMain";
 import { NavUser } from "@/components/Navigation/NavUser";
 import {
@@ -22,6 +23,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ModeToggle } from "../Theme/mode-toggle";
@@ -33,6 +35,11 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> { }
 export const AppSidebar: React.FC<AppSidebarProps> = (props) => {
   const { user, loading } = useAuth();
   const { accounts } = useAccounts();
+  const { pathname } = useLocation();
+  const { setOpenMobile } = useSidebar();
+
+  // On phones the menu covers the page that was just opened.
+  React.useEffect(() => setOpenMobile(false), [pathname, setOpenMobile]);
 
   if (loading) {
     return (
@@ -113,7 +120,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = (props) => {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <a href="/">
+              <Link to="/">
                 <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                   <CircleDollarSign className="size-4" />
                 </div>
@@ -121,7 +128,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = (props) => {
                   <span className="truncate font-semibold">Cashora</span>
                   <span className="truncate text-xs">Finance</span>
                 </div>
-              </a>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

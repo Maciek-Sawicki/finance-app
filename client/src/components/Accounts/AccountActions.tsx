@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
-import { EditAccountDialog } from "@/components/Accounts/EditAccountDialog";
+import { AccountDialog } from "@/components/Accounts/AccountDialog";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -51,17 +51,7 @@ export function AccountActions({ account, onChanged, onDeleted }: AccountActions
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <EditAccountDialog
-        account={account}
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        onSave={async (id, data) => {
-          await AccountsService.update(id, data);
-          toast.success("Account saved");
-          refreshAccounts();
-          onChanged();
-        }}
-      />
+      <AccountDialog open={editOpen} onClose={() => setEditOpen(false)} onSaved={onChanged} account={account} />
       <ConfirmDelete
         open={deleteOpen}
         onOpenChange={setDeleteOpen}

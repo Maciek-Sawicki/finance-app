@@ -3,31 +3,20 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
 import { AccountCard, AccountCardSkeleton } from "@/components/Accounts/AccountCard";
 import { AccountsSummary } from "@/components/Accounts/AccountsSummary";
-import { CreateAccountDialog } from "@/components/Accounts/CreateAccountDialog";
+import { AccountDialog } from "@/components/Accounts/AccountDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useAccounts } from "@/contexts/AccountsContext";
 import { useConvertedAccounts } from "@/hooks/useConvertedAccounts";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 import { sumMoney } from "@/lib/money";
 import type { Account } from "@/lib/types";
-import { AccountsService } from "@/services/accounts";
 
 export default function AccountsDashboard() {
   const { currency, currencies, setCurrency, loading: settingsLoading } = useDisplayCurrency();
   const { accounts, load } = useConvertedAccounts(currency, settingsLoading);
-  const { refreshAccounts } = useAccounts(); // the sidebar's list
   const [createOpen, setCreateOpen] = useState(false);
-
-  const handleCreate = async (data: Partial<Account>) => {
-    await AccountsService.create(data);
-    toast.success("Account added");
-    load();
-    refreshAccounts();
-  };
 
   const converted = (account: Account) => account.convertedBalance ?? 0;
   const held = sumMoney((accounts ?? []).map((a) => Math.max(0, converted(a))));
@@ -72,7 +61,7 @@ export default function AccountsDashboard() {
         )
       )}
 
-      <CreateAccountDialog open={createOpen} onClose={() => setCreateOpen(false)} onSave={handleCreate} />
+      <AccountDialog open={createOpen} onClose={() => setCreateOpen(false)} onSaved={load} />
     </div>
   );
 }

@@ -3,33 +3,21 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
-import { toast } from "sonner";
 import { AccountActions } from "@/components/Accounts/AccountActions";
-import { CreateAccountDialog } from "@/components/Accounts/CreateAccountDialog";
+import { AccountDialog } from "@/components/Accounts/AccountDialog";
 import { LoadError } from "@/components/Dashboard/DashboardCard";
 import { TransactionRowsSkeleton } from "@/components/Transactions/TransactionRow";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useAccounts } from "@/contexts/AccountsContext";
 import { useConvertedAccounts } from "@/hooks/useConvertedAccounts";
 import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
-import type { Account } from "@/lib/types";
-import { AccountsService } from "@/services/accounts";
 
 export default function Accounts() {
   const { currency, loading: settingsLoading } = useDisplayCurrency();
   const { accounts, load } = useConvertedAccounts(currency, settingsLoading);
-  const { refreshAccounts } = useAccounts(); // the sidebar's list
   const { formatMoney } = useCurrencyFormatter();
   const [createOpen, setCreateOpen] = useState(false);
-
-  const handleCreate = async (data: Partial<Account>) => {
-    await AccountsService.create(data);
-    toast.success("Account added");
-    load();
-    refreshAccounts();
-  };
 
   return (
     <div className="mx-auto w-full max-w-4xl md:px-6 md:pb-6">
@@ -74,7 +62,7 @@ export default function Accounts() {
         )}
       </Card>
 
-      <CreateAccountDialog open={createOpen} onClose={() => setCreateOpen(false)} onSave={handleCreate} />
+      <AccountDialog open={createOpen} onClose={() => setCreateOpen(false)} onSaved={load} />
     </div>
   );
 }

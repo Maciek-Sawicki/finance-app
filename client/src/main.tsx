@@ -8,4 +8,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <App />
   </React.StrictMode>
 );
-document.documentElement.classList.add("dark");
+
+// After a deployment the files of an older, still open version are gone; loading
+// the page again gets the new ones. Not twice in a row, in case that doesn't help.
+window.addEventListener("vite:preloadError", () => {
+  const last = Number(sessionStorage.getItem("chunk-reload"));
+  if (Date.now() - last < 10_000) return;
+  sessionStorage.setItem("chunk-reload", String(Date.now()));
+  location.reload();
+});

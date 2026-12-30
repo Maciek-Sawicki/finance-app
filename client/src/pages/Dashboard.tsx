@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AccountsOverview } from "@/components/Dashboard/AccountsOverview";
 import { BalanceHero } from "@/components/Dashboard/BalanceHero";
 import { BudgetsOverview } from "@/components/Dashboard/BudgetsOverview";
-import { CashFlowChart } from "@/components/Dashboard/CashFlowChart";
-import type { Loadable } from "@/components/Dashboard/DashboardCard";
+import { DashboardCard, type Loadable } from "@/components/Dashboard/DashboardCard";
 import { RecentTransactions } from "@/components/Dashboard/RecentTransactions";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 import { useOnTransactionAdded } from "@/hooks/useOnTransactionAdded";
 import type { AccountSummaryResponse, Budget, MonthlySummaryData, TotalBalanceResponse, Transaction } from "@/lib/types";
@@ -15,6 +15,9 @@ import { AccountsService } from "@/services/accounts";
 import { BudgetsService } from "@/services/budgets";
 import { DashboardService } from "@/services/dashboard";
 import { TransactionsService } from "@/services/transactions";
+
+// The chart library is the largest part of this page; the balance doesn't wait for it.
+const CashFlowChart = lazy(() => import("@/components/Dashboard/CashFlowChart").then((module) => ({ default: module.CashFlowChart })));
 
 export default function Dashboard() {
   const { currency, currencies, setCurrency, loading: settingsLoading } = useDisplayCurrency();
@@ -71,7 +74,15 @@ export default function Dashboard() {
           onRetry={load}
         />
       </div>
-      <CashFlowChart className="@xl:col-span-2" summary={summary} onRetry={load} />
+      <Suspense
+        fallback={
+          <DashboardCard title="Income and expenses" className="@xl:col-span-2" data={undefined} onRetry={load} skeleton={<Skeleton className="h-64 w-full" />}>
+            {() => null}
+          </DashboardCard>
+        }
+      >
+        <CashFlowChart className="@xl:col-span-2" summary={summary} onRetry={load} />
+      </Suspense>
       <BudgetsOverview budgets={budgets} onRetry={load} />
       <RecentTransactions className="@xl:col-span-2" transactions={transactions} onRetry={load} />
       <AccountsOverview summary={accountSummary} onRetry={load} />

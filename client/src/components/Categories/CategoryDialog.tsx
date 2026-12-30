@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
+import { IconPicker } from "@/components/IconPicker";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +19,6 @@ import { Switch } from "@/components/ui/switch";
 import { useCategories } from "@/contexts/CategoriesContext";
 import { categoryIcons } from "@/lib/constants";
 import type { Category } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { CategoriesService } from "@/services/categories";
 
 const TYPES = [
@@ -50,9 +50,6 @@ export function CategoryDialog({ open, onClose, category }: CategoryDialogProps)
   }, [open, category]);
 
   const set = (change: Partial<typeof form>) => setForm((previous) => ({ ...previous, ...change }));
-
-  // The category's own icon may not be one of the icons offered here.
-  const icons = [...new Set([...(category?.icon ? [category.icon] : []), ...categoryIcons.map((i) => i.code)])];
 
   const handleSubmit = async () => {
     const { type, ...rest } = { ...form, name: form.name.trim() };
@@ -90,26 +87,7 @@ export function CategoryDialog({ open, onClose, category }: CategoryDialogProps)
             <Label htmlFor="category-name">Name</Label>
             <Input id="category-name" maxLength={50} value={form.name} onChange={(e) => set({ name: e.target.value })} />
           </div>
-          <div role="group" aria-label="Icon">
-            <p className="text-sm font-medium">Icon</p>
-            <div className="mt-1 grid grid-cols-7 gap-1.5 sm:grid-cols-10">
-              {icons.map((icon) => (
-                <button
-                  key={icon}
-                  type="button"
-                  aria-label={icon}
-                  aria-pressed={form.icon === icon}
-                  onClick={() => set({ icon })}
-                  className={cn(
-                    "grid aspect-square place-items-center rounded-lg text-lg transition-[background-color,scale] duration-150 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
-                    form.icon === icon && "bg-accent ring-2 ring-primary"
-                  )}
-                >
-                  {icon}
-                </button>
-              ))}
-            </div>
-          </div>
+          <IconPicker icons={categoryIcons.map((i) => i.code)} value={form.icon} onChange={(icon) => set({ icon })} />
           <div className="flex items-center gap-2">
             <Switch id="category-favorite" checked={form.favorite} onCheckedChange={(favorite) => set({ favorite })} />
             <Label htmlFor="category-favorite">Favorite (listed first when you pick a category)</Label>
