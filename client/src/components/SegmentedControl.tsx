@@ -17,7 +17,7 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "h-8 min-w-12 rounded-md px-3 text-sm font-medium transition-[color,background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
+            "h-8 min-w-12 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-[color,background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
             option.value === value ? "bg-foreground text-background" : "text-foreground hover:bg-foreground/10"
           )}
         >

@@ -243,6 +243,27 @@ export interface ImportTransaction {
   categoryId: string | null;
 }
 
+/** Which column (by index) of an imported file holds what. */
+export interface ImportMapping {
+  date: number | null;
+  amount: number | null;
+  /** Money out and in, when the bank splits the amount into two columns. */
+  outflow: number | null;
+  inflow: number | null;
+  description: number[];
+  currency: number | null;
+  dateOrder: "dmy" | "mdy";
+  invert: boolean;
+}
 
-
-
+export interface ImportPreview {
+  columns: { name: string; sample: string }[];
+  mapping: ImportMapping;
+  rowCount: number;
+  newCount: number;
+  duplicateCount: number;
+  errorCount: number;
+  errors: { rowNumber: number; message: string }[];
+  /** The first rows that could be read. */
+  rows: (Pick<ImportTransaction, "date" | "amount" | "type" | "description"> & { rowNumber: number; duplicate: boolean })[];
+}

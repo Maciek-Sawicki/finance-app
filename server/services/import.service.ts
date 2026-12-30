@@ -4,14 +4,14 @@ import mongoose from "mongoose";
 // augmentation, which otherwise only loads once something imports the
 // multer package itself.
 import type {} from "multer";
-import Papa from "papaparse";
 import { randomUUID } from "node:crypto";
 import * as importRepository from "../repositories/import.repository.js";
 import * as transactionRepository from "../repositories/transaction.repository.js";
 import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
-import { roundMoney, toMills } from "../libs/utils/money.js";
+import { decodeCsv, isComplete, parseCsv, type ColumnMapping, type ParsedTransaction } from "./importParser.js";
+import { toMills } from "../libs/utils/money.js";
 import { DAY_MS } from "../libs/utils/dates.js";
 
 type ImportRepository = typeof importRepository;
@@ -21,123 +21,38 @@ type CategoryRepository = typeof categoryRepository;
 
 const domainError = (message: string, status: number): Error => Object.assign(new Error(message), { status });
 
-interface ParsedTransaction {
-  rowNumber: number;
-  date: Date;
-  amount: number;
-  type: "income" | "expense";
-  description: string;
-  categoryId: null;
-}
-
-interface ParseRowError {
-  rowNumber: number;
-  message: string;
-}
-
-interface ParseCsvResult {
-  rowCount: number;
-  transactions: ParsedTransaction[];
-  errors: ParseRowError[];
-}
-
-// Bank exports are often Windows-1250 (Polish banks), not UTF-8. Decoding
-// those as UTF-8 turns every "ą"/"ł" into U+FFFD, so a file that isn't valid
-// UTF-8 is read as Windows-1250 instead. A UTF-8 BOM is dropped either way.
-export const decodeCsv = (buffer: Buffer): string => {
+// The client sends the columns as JSON in a multipart field.
+const readMapping = (raw: unknown): ColumnMapping | undefined => {
+  if (raw === undefined) return undefined;
+  let data: Record<string, unknown>;
   try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    data = Object(JSON.parse(String(raw)));
   } catch {
-    return new TextDecoder("windows-1250").decode(buffer);
+    throw domainError("Invalid column mapping", 400);
   }
+  const isColumn = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
+  const column = (value: unknown) => (isColumn(value) ? value : null);
+  return {
+    date: column(data.date),
+    amount: column(data.amount),
+    outflow: column(data.outflow),
+    inflow: column(data.inflow),
+    currency: column(data.currency),
+    description: Array.isArray(data.description) ? data.description.filter(isColumn) : [],
+    dateOrder: data.dateOrder === "mdy" ? "mdy" : "dmy",
+    invert: data.invert === true,
+  };
 };
 
-const toUtcDay = (year: number, month: number, day: number): Date | null => {
-  const date = new Date(Date.UTC(year, month - 1, day));
-  // Date.UTC rolls 31.02 over into March - reject instead of guessing.
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+// Files people pick by mistake; read as text they'd give a page of noise.
+const assertTextFile = (buffer: Buffer) => {
+  if (buffer.length === 0) throw domainError("The file is empty.", 400);
+  const start = buffer.toString("latin1", 0, 4);
+  if (start === "PK\x03\x04" || start === "\xd0\xcf\x11\xe0") throw domainError("This is an Excel file. Save it as CSV first.", 400);
+  if (start === "%PDF") throw domainError("This is a PDF. Export the statement from your bank as CSV.", 400);
 };
 
-// Explicit formats only, never new Date(string): that reads "01.02.2026"
-// US-style as January 2 in the server's local time zone, silently booking a
-// 1 February transaction on 1 January. Accepted: ISO "2026-02-01" (a time
-// part after it is ignored), "2026/02/01", and day-first "01.02.2026",
-// "01-02-2026", "01/02/2026" as Polish banks write them. Result is the
-// day at UTC midnight, like dates entered in the app.
-export const parseDate = (value: string): Date | null => {
-  const ymd = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ].*)?$/.exec(value);
-  if (ymd) return toUtcDay(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
-  const dmy = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(value);
-  if (dmy) return toUtcDay(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
-  return null;
-};
-
-// "-1 234,56", "1500", "+75.5". Spaces (incl. non-breaking) are allowed as
-// thousands separators, and either "," or "." as the decimal separator.
-// Anything else Number() would happily accept ("0x10", "1e3", "1.234,56") is
-// rejected rather than imported as a wrong amount.
-export const parseAmount = (value: string): number | null => {
-  const compact = value.replace(/\s/g, "").replace(/^\u2212/, "-"); // \s includes non-breaking spaces
-  if (!/^[+-]?\d+(?:[.,]\d+)?$/.test(compact)) return null;
-  return Number(compact.replace(",", "."));
-};
-
-// Pure - no I/O - so it's testable without a database. Kept as a named
-// export for that reason even though createImportService is the only caller.
-// `currency` is the target account's: amounts are rounded to its minor unit.
-export const parseCsv = (csvText: string, currency: string): ParseCsvResult => {
-  const firstLine = csvText.split(/\r?\n/)[0] ?? "";
-  const delimiter = firstLine.includes(";") ? ";" : ",";
-
-  const { data: rows } = Papa.parse<Record<string, string>>(csvText, {
-    header: true,
-    skipEmptyLines: true,
-    delimiter,
-    transformHeader: (h: string) => h.trim().replace(/"/g, "").toLowerCase(),
-    transform: (value: string) => value?.trim().replace(/"/g, "") || "",
-  });
-
-  const transactions: ParsedTransaction[] = [];
-  const errors: ParseRowError[] = [];
-
-  rows.forEach((row, index) => {
-    if (!row || Object.values(row).every((v) => v === "")) return;
-
-    const dateStr = row["date"] || row["data"];
-    const amountStr = row["amount"] || row["kwota"];
-    const description = row["description"] || row["opis"] || "";
-    const rowNumber = index + 1;
-
-    if (!dateStr || !amountStr) {
-      errors.push({ rowNumber, message: "Missing date or amount" });
-      return;
-    }
-
-    const date = parseDate(dateStr);
-    const amountNum = parseAmount(amountStr);
-
-    if (!date || amountNum === null) {
-      errors.push({ rowNumber, message: "Invalid date or amount format" });
-      return;
-    }
-    const amount = roundMoney(Math.abs(amountNum), currency);
-    if (amount === 0) {
-      errors.push({ rowNumber, message: "Amount is zero" });
-      return;
-    }
-
-    transactions.push({
-      rowNumber,
-      date,
-      amount,
-      type: amountNum < 0 ? "expense" : "income",
-      description,
-      categoryId: null,
-    });
-  });
-
-  return { rowCount: rows.length, transactions, errors };
-};
+const PREVIEW_ROWS = 100;
 
 const duplicateKey = (t: { date: Date; type: string; amount: number }) =>
   `${new Date(t.date).toISOString().slice(0, 10)}|${t.type}|${toMills(t.amount)}`;
@@ -145,6 +60,8 @@ const duplicateKey = (t: { date: Date; type: string; amount: number }) =>
 interface CreateImportInput {
   accountId?: Id;
   file?: Express.Multer.File;
+  /** Column mapping as JSON; worked out from the file when left out. */
+  mapping?: unknown;
 }
 
 export const createImportService = (
@@ -186,15 +103,38 @@ export const createImportService = (
     return { fresh, duplicateRows };
   };
 
-  const create = async (userId: Id, { accountId, file }: CreateImportInput) => {
+  // Everything short of writing: what the file holds and what is new in it.
+  const read = async (userId: Id, { accountId, file, mapping }: CreateImportInput) => {
     if (!accountId) throw domainError("Missing accountId", 400);
     if (!file) throw domainError("No file uploaded", 400);
 
     const account = await accountRepository.findById(userId, accountId);
     if (!account) throw domainError("Account not found.", 404);
 
-    const { rowCount, transactions: parsed, errors } = parseCsv(decodeCsv(file.buffer), account.currency);
-    const { fresh: transactions, duplicateRows } = await splitOffDuplicates(userId, accountId, parsed);
+    assertTextFile(file.buffer);
+    const parsed = parseCsv(decodeCsv(file.buffer), account.currency, readMapping(mapping));
+    return { accountId, file, ...parsed, ...(await splitOffDuplicates(userId, accountId, parsed.transactions)) };
+  };
+
+  // Shows what `create` would import from the same input, writing nothing.
+  const preview = async (userId: Id, input: CreateImportInput) => {
+    const { columns, mapping, rowCount, transactions, errors, fresh, duplicateRows } = await read(userId, input);
+    const duplicates = new Set(duplicateRows);
+    return {
+      columns,
+      mapping,
+      rowCount,
+      newCount: fresh.length,
+      duplicateCount: duplicateRows.length,
+      errorCount: errors.length,
+      errors: errors.slice(0, PREVIEW_ROWS),
+      rows: transactions.slice(0, PREVIEW_ROWS).map(({ categoryId: _categoryId, ...t }) => ({ ...t, duplicate: duplicates.has(t.rowNumber) })),
+    };
+  };
+
+  const create = async (userId: Id, input: CreateImportInput) => {
+    const { accountId, file, mapping, rowCount, errors, fresh: transactions, duplicateRows } = await read(userId, input);
+    if (!isComplete(mapping)) throw domainError("Choose which columns hold the date and the amount.", 400);
     const importId = new mongoose.Types.ObjectId();
 
     const session = await mongooseInstance.startSession();
@@ -271,12 +211,13 @@ export const createImportService = (
     await importRepository.deleteById(userId, importId);
   };
 
-  return { create, listForUser, getTransactions, updateTransactionCategory, batchUpdateTransactionCategories, remove };
+  return { preview, create, listForUser, getTransactions, updateTransactionCategory, batchUpdateTransactionCategories, remove };
 };
 
 const defaultService = createImportService(importRepository, transactionRepository, accountRepository, categoryRepository);
 
 export const {
+  preview,
   create,
   listForUser,
   getTransactions,

@@ -1,9 +1,10 @@
 import express from 'express';
 import multer from "multer";
 import { authenticate } from '../middleware/authenticate.js';
-import { importLimiter } from '../middleware/rateLimiters.js';
+import { importLimiter, reportLimiter } from '../middleware/rateLimiters.js';
 import {
   createImport,
+  previewImport,
   getImportTransactions,
   getUserImports,
   updateTransactionCategory,
@@ -19,6 +20,8 @@ export const MAX_IMPORT_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMPORT_FILE_SIZE_BYTES } });
 
 router.post('/', importLimiter, authenticate, upload.single("file"), createImport);
+// Re-run on every column change, so it gets the looser limit.
+router.post('/preview', reportLimiter, authenticate, upload.single("file"), previewImport);
 router.get('/', authenticate, getUserImports);
 router.get('/:id/transactions', authenticate, getImportTransactions);
 router.patch('/transactions/:transactionId/category', authenticate, updateTransactionCategory);

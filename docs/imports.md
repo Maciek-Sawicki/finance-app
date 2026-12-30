@@ -10,7 +10,7 @@ Imports allow uploading a CSV file to bulk-create transactions for an account.
 
 ## POST /
 
-Rate limited: 5 requests / min. Upload a CSV file to create an import.
+Rate limited: 10 requests / min. Upload a CSV file to create an import.
 
 **Content-Type:** `multipart/form-data`
 
@@ -19,17 +19,29 @@ Rate limited: 5 requests / min. Upload a CSV file to create an import.
 |-------|----------|-------------|
 | `file` | ✅ | CSV file, max **5 MB** |
 | `accountId` | ✅ | Target account ID — must belong to the caller |
+| `mapping` | | Which column holds what, see below |
 
 **Response `400`** — `{ "message": "File is too large." }` if the file exceeds 5 MB.
 **Response `404`** — `{ "message": "Account not found." }` if `accountId` doesn't belong to the caller.
 
-**CSV format**: `,` and `;` delimiters are supported (auto-detected from the header row). UTF-8 is expected; a file that isn't valid UTF-8 is read as Windows-1250, the encoding many Polish banks export in. Required columns:
+**Response `400`** — also for an empty, Excel or PDF file, an invalid `mapping`, or when no date or amount column is known.
 
-| Column | Aliases | Description |
-|--------|---------|-------------|
-| `date` | `data` | `YYYY-MM-DD` (a time part after it is ignored), `YYYY/MM/DD`, or day-first `DD.MM.YYYY`, `DD-MM-YYYY`, `DD/MM/YYYY`. Day-first is never read US-style as month-first. Stored as that day at UTC midnight. Impossible dates (`31.02.2026`) are rejected |
-| `amount` | `kwota` | Positive = income, negative = expense. `.` or `,` as the decimal separator, spaces allowed as thousands separators (`-1 234,56`). Other forms (`1.234,56`, `1e3`, `0x10`, a currency suffix) and zero are rejected. Rounded to the account currency's minor unit (whole yen for JPY, cents for PLN, 3 places for KWD), half away from zero. A value that rounds to zero is rejected |
-| `description` | `opis` | Optional description |
+**CSV format**: the layout is worked out from the file (`services/importParser.ts`), so statements from different banks need no preparation:
+
+- **Encoding**: UTF-8, UTF-16 with a BOM, otherwise Windows-1250, which many Polish banks export in.
+- **Delimiter and header**: `;`, `,`, tab or `|`. The header is the first of the top 100 rows that names both a date and an amount, so lines a bank puts above the table are skipped. Without such a row, the columns are guessed from their contents.
+- **Columns**: recognized by Polish and English names (`Data operacji`, `Kwota`, `Amount`…). Money is in one signed column, or split into money out and money in (`Obciążenia`/`Uznania`, `Debit`/`Credit`). Several description columns are joined with ` · `.
+- **Dates**: year-first, or year-last with `.`, `-` or `/`; a time after the date is ignored. Year-last dates are day-first unless a date in the file can only be month-first. Stored as that day at UTC midnight. Impossible dates (`31.02.2026`) are rejected.
+- **Amounts**: `-1 234,56`, `1.234,56`, `1,234.56`, `1'234.50`, `12,50-`, `(12.50)`, with or without a currency. `1,234` alone is ambiguous: the other amounts in the file decide, and if none does it means thousands, except in a currency with 3 decimals. Rounded to the account currency's minor unit, half away from zero. An amount that is zero or rounds to it is rejected.
+- **Currency**: a row whose currency column or amount names another currency than the account's is rejected, never imported 1:1.
+
+**`mapping`** (JSON) replaces the detected columns. Columns are indexes from 0, or `null`:
+
+```json
+{ "date": 0, "amount": 3, "outflow": null, "inflow": null, "description": [1, 2], "currency": null, "dateOrder": "dmy", "invert": false }
+```
+
+`invert` is for statements that write spending as positive amounts.
 
 Rows with a missing/invalid date or amount are skipped and recorded in `importErrors` (`skippedCount`), not fatal to the whole import. Row numbers count data rows, starting at 1 for the first row after the header.
 
@@ -40,6 +52,14 @@ Known limit: two imports into the same account running at the same moment can bo
 Imported transactions are `settled: true` (bank statement rows are already booked, so they count toward the account balance) and have `categoryId: null` until categorized.
 
 **Response `201`**: `{ message, import: { _id, fileName, status, rowCount, importedCount, skippedCount, duplicateCount, duplicateRows, importErrors } }`
+
+---
+
+## POST /preview
+
+Same form fields and errors as `POST /`, but writes nothing: shows what importing the file would add. A file whose columns aren't recognized is not an error here, so the caller can choose them.
+
+**Response `200`**: `{ columns: [{ name, sample }], mapping, rowCount, newCount, duplicateCount, errorCount, errors, rows: [{ rowNumber, date, amount, type, description, duplicate }] }`. `mapping` is the one used, ready to change and send back. `errors` and `rows` hold the first 100.
 
 ---
 
