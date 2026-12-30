@@ -21,7 +21,7 @@ export const updateById = async (userId: Id, id: Id, updateData: Partial<Recurri
 };
 
 export const deleteById = (userId: Id, id: Id) =>
-  RecurringTransaction.findOneAndUpdate({ _id: id, userId }, softDeleteUpdate(), { new: true });
+  RecurringTransaction.findOneAndUpdate({ _id: id, userId }, softDeleteUpdate(), { returnDocument: "after" });
 
 export const toggleActive = async (userId: Id, id: Id) => {
   const doc = await RecurringTransaction.findOne({ _id: id, userId });

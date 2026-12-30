@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import * as budgetRepository from '../repositories/budget.repository.js';
 import Budget from '../models/budget.model.js';
-import Category from '../models/category.model.js';
+import Category, { type CategoryAttrs } from '../models/category.model.js';
 
 let mongod: MongoMemoryServer;
 const userId = new mongoose.Types.ObjectId();
@@ -21,7 +21,7 @@ afterEach(async () => {
   await Promise.all([Budget.deleteMany({}), Category.deleteMany({})]);
 });
 
-const createCategory = (overrides: Partial<{ name: string; type: string }> = {}) =>
+const createCategory = (overrides: Partial<{ name: string; type: CategoryAttrs['type'] }> = {}) =>
   Category.create({ userId, name: 'Groceries', type: 'expense', ...overrides });
 
 const createBudget = (categoryId: mongoose.Types.ObjectId, overrides: Record<string, unknown> = {}) =>

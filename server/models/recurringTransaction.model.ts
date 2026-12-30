@@ -43,7 +43,8 @@ const recurringTransactionSchema = new Schema({
 export type RecurringTransactionAttrs = InferSchemaType<typeof recurringTransactionSchema> & SoftDeleteAttrs;
 export type RecurringTransactionDocument = HydratedDocument<RecurringTransactionAttrs>;
 
-recurringTransactionSchema.pre('validate', function (this: RecurringTransactionDocument, next) {
+// Mongoose 9: pre hooks get no `next` - throwing rejects the validation.
+recurringTransactionSchema.pre('validate', function (this: RecurringTransactionDocument) {
   if (this.frequency === 'custom') {
     const c = this.customInterval ?? {};
     const count = [
@@ -54,13 +55,12 @@ recurringTransactionSchema.pre('validate', function (this: RecurringTransactionD
       (c.dayOfWeek && c.weekOfMonth) ? 1 : 0
     ].reduce((a, b) => a + b, 0);
 
-    if (count === 0) return next(new Error("Custom frequency requires at least one interval to be set."));
-    if (count > 1) return next(new Error("Custom frequency can only have one interval type set."));
+    if (count === 0) throw new Error("Custom frequency requires at least one interval to be set.");
+    if (count > 1) throw new Error("Custom frequency can only have one interval type set.");
     if ((c.dayOfWeek && !c.weekOfMonth) || (!c.dayOfWeek && c.weekOfMonth)) {
-      return next(new Error("Both dayOfWeek and weekOfMonth must be set together."));
+      throw new Error("Both dayOfWeek and weekOfMonth must be set together.");
     }
   }
-  next();
 });
 
 recurringTransactionSchema.index({ isActive: 1, nextDueDate: 1 }); // the cron's "what's due" query

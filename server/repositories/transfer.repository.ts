@@ -9,4 +9,4 @@ export const create = async (data: mongoose.AnyKeys<TransferAttrs>, { session }:
 };
 
 export const deleteById = (userId: Id, transferId: Id, { session }: SessionOption = {}) =>
-  Transfer.findOneAndUpdate({ _id: transferId, userId }, softDeleteUpdate(), { new: true, session });
+  Transfer.findOneAndUpdate({ _id: transferId, userId }, softDeleteUpdate(), { returnDocument: "after", session });

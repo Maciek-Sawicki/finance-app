@@ -55,6 +55,8 @@ npm run db:up      # docker compose -f ../docker-compose.dev.yml up -d
 npm run seed:dev   # creates dev@cashora.local / devpassword and fetches exchange rates
 ```
 
+Tests (`cd server && npm test`) need no database: integration tests start their own in-memory MongoDB replica set. Run them through `npm test` rather than plain `npx jest`. The script starts Jest with `--experimental-vm-modules`, because the MongoDB driver loads a module with dynamic `import()`, which Jest only supports with that flag. Without it the driver connects with empty client metadata, MongoDB rejects the handshake and the integration tests hang.
+
 ### Docker
 
 App available at `http://localhost`. The server container runs with `NODE_ENV=production` (so no dev auto-login) and reads its database from `DOCKER_MONGO_URI`, because `localhost` in `server/.env` would point at the container itself:

@@ -176,7 +176,7 @@ export const createBudgetService = (
     if (!targetCurrency) throw domainError("targetCurrency is required.", 400);
     if (filter.status && !["completed", "active"].includes(filter.status)) throw domainError("Invalid status parameter.", 400);
 
-    const query: mongoose.FilterQuery<BudgetAttrs> = filter.status ? statusFilter(filter.status) : {};
+    const query: mongoose.QueryFilter<BudgetAttrs> = filter.status ? statusFilter(filter.status) : {};
     if (filter.type) query.type = filter.type as BudgetAttrs["type"];
 
     const budgets = await budgetRepository.findByUser(userId, query);

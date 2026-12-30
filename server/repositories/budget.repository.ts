@@ -9,7 +9,7 @@ const CATEGORY_FIELDS = "name icon color type";
 type PopulatedCategory = Pick<CategoryAttrs, "name" | "icon" | "color" | "type"> & { _id: mongoose.Types.ObjectId };
 type BudgetPopulate = { categoryId: PopulatedCategory };
 
-export const findByUser = (userId: Id, filter: mongoose.FilterQuery<BudgetAttrs> = {}) =>
+export const findByUser = (userId: Id, filter: mongoose.QueryFilter<BudgetAttrs> = {}) =>
   Budget.find({ userId, ...filter }).sort({ startDate: -1 }).populate<BudgetPopulate>("categoryId", CATEGORY_FIELDS).lean();
 
 export const findByCategory = (userId: Id, categoryId: Id) =>
@@ -24,10 +24,10 @@ export const create = async (data: mongoose.AnyKeys<BudgetAttrs>, { session }: S
 };
 
 export const updateById = (userId: Id, budgetId: Id, updateData: mongoose.UpdateQuery<BudgetAttrs>) =>
-  Budget.findOneAndUpdate({ _id: budgetId, userId }, { $set: updateData }, { new: true, runValidators: true }).lean();
+  Budget.findOneAndUpdate({ _id: budgetId, userId }, { $set: updateData }, { returnDocument: "after", runValidators: true }).lean();
 
 export const deleteById = (userId: Id, budgetId: Id) =>
-  Budget.findOneAndUpdate({ _id: budgetId, userId }, softDeleteUpdate(), { new: true }).lean();
+  Budget.findOneAndUpdate({ _id: budgetId, userId }, softDeleteUpdate(), { returnDocument: "after" }).lean();
 
 // Recurring periods that ended on or before `endedBy` and have no successor
 // yet. Not user-scoped: the rollover job processes every user's budgets.

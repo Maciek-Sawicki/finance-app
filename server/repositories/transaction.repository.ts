@@ -141,10 +141,10 @@ export const findById = (userId: Id, transactionId: Id) =>
   Transaction.findOne({ _id: transactionId, userId }).populate("categoryId accountId");
 
 export const updateById = (userId: Id, transactionId: Id, updateData: mongoose.UpdateQuery<TransactionAttrs>) =>
-  Transaction.findOneAndUpdate({ _id: transactionId, userId }, updateData, { new: true });
+  Transaction.findOneAndUpdate({ _id: transactionId, userId }, updateData, { returnDocument: "after" });
 
 export const deleteById = (userId: Id, transactionId: Id) =>
-  Transaction.findOneAndUpdate({ _id: transactionId, userId }, softDeleteUpdate(), { new: true });
+  Transaction.findOneAndUpdate({ _id: transactionId, userId }, softDeleteUpdate(), { returnDocument: "after" });
 
 // Aggregation-pipeline update: flips the flag atomically server-side instead
 // of a read-then-save round trip.
@@ -152,17 +152,17 @@ export const toggleSettledById = (userId: Id, transactionId: Id) =>
   Transaction.findOneAndUpdate(
     { _id: transactionId, userId },
     [{ $set: { settled: { $not: "$settled" } } }],
-    { new: true }
+    { returnDocument: "after", updatePipeline: true } // Mongoose 9 requires opting in to pipeline updates
   );
 
-export const findPaginated = (userId: Id, filter: mongoose.FilterQuery<TransactionAttrs>, { skip, limit }: { skip: number; limit: number }) =>
+export const findPaginated = (userId: Id, filter: mongoose.QueryFilter<TransactionAttrs>, { skip, limit }: { skip: number; limit: number }) =>
   Transaction.find({ userId, ...filter })
     .sort({ date: -1 })
     .skip(skip)
     .limit(limit)
     .populate("categoryId accountId");
 
-export const count = (userId: Id, filter: mongoose.FilterQuery<TransactionAttrs>) =>
+export const count = (userId: Id, filter: mongoose.QueryFilter<TransactionAttrs>) =>
   Transaction.countDocuments({ userId, ...filter });
 
 export const findRecent = (userId: Id, limit: number) =>

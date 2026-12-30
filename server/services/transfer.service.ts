@@ -30,7 +30,7 @@ const TRANSFER_CATEGORY = {
   icon: "🔄",
   color: "#888888",
   favorite: false,
-};
+} as const;
 
 const domainError = (message: string, status: number): Error => Object.assign(new Error(message), { status });
 

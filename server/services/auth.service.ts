@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
-import User from "../models/user.model.js";
+import User, { type UserDocument } from "../models/user.model.js";
 import Settings from "../models/settings.model.js";
 import { initDefaultCategoriesForUser } from "../libs/utils/createCategories.js";
 import type { MongooseSessionFactory } from "../types/common.js";
@@ -24,9 +24,7 @@ export const createAuthService = (mongooseInstance: MongooseSessionFactory = mon
     const hashedPassword = await bcrypt.hash(data.password, salt);
 
     const session = await mongooseInstance.startSession();
-    let newUser!: Awaited<ReturnType<typeof User.create<{
-      username: string; email: string; firstName: string; lastName: string; password: string;
-    }>>>[number];
+    let newUser!: UserDocument;
 
     try {
       await session.withTransaction(async () => {

@@ -7,4 +7,4 @@ export const findByUser = (userId: Id) => Settings.findOne({ userId }).lean();
 export const create = (data: mongoose.AnyKeys<SettingsAttrs>) => Settings.create(data).then((doc) => doc.toObject());
 
 export const updateByUser = (userId: Id, updateData: mongoose.UpdateQuery<SettingsAttrs>) =>
-  Settings.findOneAndUpdate({ userId }, { $set: updateData }, { new: true, upsert: true }).lean();
+  Settings.findOneAndUpdate({ userId }, { $set: updateData }, { returnDocument: "after", upsert: true }).lean();

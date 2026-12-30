@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import ExchangeRate, { type ExchangeRateAttrs } from "../models/exchangeRate.model.js";
 
-export const findLatest = (filter: mongoose.FilterQuery<ExchangeRateAttrs> = {}) =>
+export const findLatest = (filter: mongoose.QueryFilter<ExchangeRateAttrs> = {}) =>
   ExchangeRate.findOne(filter).sort({ createdAt: -1 }).lean();
 
 interface InsertRatesInput {

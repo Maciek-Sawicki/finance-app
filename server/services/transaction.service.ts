@@ -136,7 +136,7 @@ export const createTransactionService = (
 
   const list = async (userId: Id, query: ListQuery = {}) => {
     const { startDate, endDate, type, categoryId, accountId, page, limit } = query;
-    const filter: mongoose.FilterQuery<TransactionAttrs> = {};
+    const filter: mongoose.QueryFilter<TransactionAttrs> = {};
 
     if (startDate || endDate) {
       const dateFilter: { $gte?: Date; $lte?: Date } = {};

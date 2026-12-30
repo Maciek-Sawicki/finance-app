@@ -19,4 +19,4 @@ export const create = async (
 };
 
 export const deleteById = (userId: Id, importId: Id) =>
-  Import.findOneAndUpdate({ _id: importId, userId }, softDeleteUpdate(), { new: true }).lean();
+  Import.findOneAndUpdate({ _id: importId, userId }, softDeleteUpdate(), { returnDocument: "after" }).lean();
