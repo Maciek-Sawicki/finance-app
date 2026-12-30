@@ -23,7 +23,7 @@ Create a new account.
 }
 ```
 
-`name`, `type`, `currency`, `startingBalance` are required. `startingBalance` must be ≥ 0.
+`name`, `type`, `currency`, `startingBalance` are required. `startingBalance` must be a JSON number and may be negative (credit card, overdraft, loan).
 
 **Response `201`** — `{ message, account }`
 
@@ -122,7 +122,7 @@ Just the numeric settled balance.
 
 Update account fields. All body fields optional.
 
-**Body** — any subset of: `name`, `type`, `currency`, `startingBalance`, `icon`, `description`, `isDefault`. `startingBalance`, if sent, must be ≥ 0.
+**Body** — any subset of: `name`, `type`, `currency`, `startingBalance`, `icon`, `description`, `isDefault`. `startingBalance`, if sent, must be a number (negative allowed).
 
 ---
 

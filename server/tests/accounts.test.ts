@@ -1,7 +1,7 @@
 import request from 'supertest';
 import express from 'express';
 import type { Request, Response, NextFunction } from 'express';
-import { getAccounts } from '../controllers/account.controller.js';
+import { createAccount, getAccounts } from '../controllers/account.controller.js';
 import { errorHandler } from '../middleware/errorHandler.js';
 
 import * as accountService from '../services/account.service.js';
@@ -23,6 +23,7 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 });
 
 app.get('/api/accounts', getAccounts);
+app.post('/api/accounts', createAccount);
 app.use(errorHandler);
 
 // The controller now only talks to accountService, so the test mocks that
@@ -64,5 +65,26 @@ describe('GET /api/accounts', () => {
     const res = await request(app).get('/api/accounts');
     expect(res.statusCode).toBe(500);
     expect(res.body).toEqual({ message: 'Internal server error.' });
+  });
+});
+
+describe('POST /api/accounts startingBalance', () => {
+  afterEach(() => jest.clearAllMocks());
+  const body = { name: 'Card', type: 'credit', currency: 'PLN' };
+
+  it('accepts a negative starting balance (credit card, overdraft)', async () => {
+    mockedAccountService.create.mockResolvedValue({ _id: 'acc1' } as unknown as Awaited<ReturnType<typeof accountService.create>>);
+
+    const res = await request(app).post('/api/accounts').send({ ...body, startingBalance: -1500.5 });
+
+    expect(res.statusCode).toBe(201);
+    expect(mockedAccountService.create).toHaveBeenCalledWith('user123', expect.objectContaining({ startingBalance: -1500.5 }));
+  });
+
+  it.each([null, '', '100', 'abc'])('rejects a non-number starting balance (%p)', async (startingBalance) => {
+    const res = await request(app).post('/api/accounts').send({ ...body, startingBalance });
+
+    expect(res.statusCode).toBe(400);
+    expect(mockedAccountService.create).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,9 @@ import * as accountService from "../services/account.service.js";
 import { convertCurrency } from "../services/exchangeRate.service.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 
+// Negative is fine (credit cards, overdrafts); isNaN() used to let null, "" and "100" through.
+const isFiniteNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+
 export const createAccount = asyncHandler(async (req, res) => {
   const { name, type, currency, startingBalance, icon, description, isDefault } = req.body;
 
@@ -9,8 +12,8 @@ export const createAccount = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: "Name, type, currency and startingBalance are required." });
   }
 
-  if (isNaN(startingBalance) || startingBalance < 0) {
-    return res.status(400).json({ message: "startingBalance must be a non-negative number." });
+  if (!isFiniteNumber(startingBalance)) {
+    return res.status(400).json({ message: "startingBalance must be a number." });
   }
 
   const account = await accountService.create(req.user._id, {
@@ -50,8 +53,8 @@ export const getAccount = asyncHandler(async (req, res) => {
 export const updateAccount = asyncHandler(async (req, res) => {
   const { name, type, currency, startingBalance, icon, description, isDefault } = req.body;
 
-  if (startingBalance !== undefined && (isNaN(startingBalance) || startingBalance < 0)) {
-    return res.status(400).json({ message: "startingBalance must be a non-negative number." });
+  if (startingBalance !== undefined && !isFiniteNumber(startingBalance)) {
+    return res.status(400).json({ message: "startingBalance must be a number." });
   }
 
   const updated = await accountService.update(req.user._id, req.params.id as string, {

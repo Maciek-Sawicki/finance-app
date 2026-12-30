@@ -21,10 +21,10 @@ const accountSchema = new Schema({
     required: true,
     trim: true,
   },
+  // May be negative: credit cards, overdrafts, loans.
   startingBalance: {
     type: Number,
     required: true,
-    min: 0,
   },
   icon: {
     type: String,
