@@ -22,7 +22,7 @@ const createFakeRepository = (): RecurringTransactionRepository =>
 // Ownership checks default to "found" so existing tests don't each need
 // their own account/category stub.
 const createFakeAccountRepository = (): AccountRepository =>
-  ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1' }) } as unknown as AccountRepository);
+  ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1', currency: 'USD' }) } as unknown as AccountRepository);
 
 const createFakeCategoryRepository = (): CategoryRepository =>
   ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1', type: 'expense' }) } as unknown as CategoryRepository);
@@ -102,6 +102,7 @@ describe('recurringTransaction.service', () => {
   describe('update', () => {
     it('whitelists fields instead of trusting the raw request body', async () => {
       const repository = createFakeRepository();
+      repository.findById.mockResolvedValue(recurring());
       repository.updateById.mockResolvedValue(recurring({ amount: 1200 }));
 
       const service = createService(repository);

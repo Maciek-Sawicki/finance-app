@@ -50,7 +50,6 @@ export const createTransferService = (
 
   const create = async (userId: Id, data: TransferInput) => {
     const { fromAccountId, toAccountId, toAmount: customToAmount, date, description } = data;
-    const amount = roundMoney(data.amount);
 
     if (fromAccountId === toAccountId) {
       throw domainError("From and To accounts must be different.", 400);
@@ -64,12 +63,17 @@ export const createTransferService = (
       throw domainError("One of the accounts not found.", 404);
     }
 
+    // Each side in its own account's minor unit; 0.4 JPY rounds to 0.
+    const amount = roundMoney(data.amount, fromAccount.currency);
+    if (!(amount > 0)) throw domainError("Amount must be a positive number.", 400);
+
     let toAmount = amount;
     let exchangeRate = 1;
 
     if (fromAccount.currency !== toAccount.currency) {
       if (customToAmount && !isNaN(customToAmount)) {
-        toAmount = roundMoney(customToAmount);
+        toAmount = roundMoney(customToAmount, toAccount.currency);
+        if (!(toAmount > 0)) throw domainError("toAmount must be a positive number.", 400);
         exchangeRate = Number((toAmount / amount).toFixed(6));
       } else {
         try {

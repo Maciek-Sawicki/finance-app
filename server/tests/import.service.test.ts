@@ -9,7 +9,7 @@ describe('parseCsv', () => {
   it('parses a comma-delimited CSV with English headers', () => {
     const csv = 'date,amount,description\n2026-01-01,100,Salary\n2026-01-02,-40.50,Groceries';
 
-    const { rowCount, transactions, errors } = parseCsv(csv);
+    const { rowCount, transactions, errors } = parseCsv(csv, 'PLN');
 
     expect(rowCount).toBe(2);
     expect(errors).toEqual([]);
@@ -22,7 +22,7 @@ describe('parseCsv', () => {
   it('detects a semicolon delimiter from the header row', () => {
     const csv = 'data;kwota;opis\n2026-01-01;-15,50;Kawa';
 
-    const { transactions } = parseCsv(csv);
+    const { transactions } = parseCsv(csv, 'PLN');
 
     expect(transactions).toEqual([
       { rowNumber: 1, date: new Date('2026-01-01'), amount: 15.5, type: 'expense', description: 'Kawa', categoryId: null },
@@ -32,7 +32,7 @@ describe('parseCsv', () => {
   it('records an error for a row missing date or amount instead of throwing', () => {
     const csv = 'date,amount,description\n,100,Missing date\n2026-01-01,,Missing amount';
 
-    const { transactions, errors } = parseCsv(csv);
+    const { transactions, errors } = parseCsv(csv, 'PLN');
 
     expect(transactions).toEqual([]);
     expect(errors).toEqual([
@@ -44,7 +44,7 @@ describe('parseCsv', () => {
   it('records an error for an invalid date or amount format', () => {
     const csv = 'date,amount\nnot-a-date,100\n2026-01-01,not-a-number';
 
-    const { transactions, errors } = parseCsv(csv);
+    const { transactions, errors } = parseCsv(csv, 'PLN');
 
     expect(transactions).toEqual([]);
     expect(errors).toEqual([
@@ -54,16 +54,23 @@ describe('parseCsv', () => {
   });
 
   it('records an error for a zero amount', () => {
-    const { transactions, errors } = parseCsv('date,amount\n2026-01-01,0,00');
+    const { transactions, errors } = parseCsv('date,amount\n2026-01-01,0,00', 'PLN');
 
     expect(transactions).toEqual([]);
     expect(errors).toEqual([{ rowNumber: 1, message: 'Amount is zero' }]);
   });
 
+  it('rounds amounts to the account currency\'s minor unit (JPY has none)', () => {
+    const { transactions, errors } = parseCsv('date,amount\n2026-01-01,-1234.5\n2026-01-02,0.4', 'JPY');
+
+    expect(transactions.map((t) => t.amount)).toEqual([1235]);
+    expect(errors).toEqual([{ rowNumber: 2, message: 'Amount is zero' }]);
+  });
+
   it('skips fully blank rows without counting them as errors', () => {
     const csv = 'date,amount,description\n2026-01-01,100,ok\n,,\n';
 
-    const { rowCount, transactions, errors } = parseCsv(csv);
+    const { rowCount, transactions, errors } = parseCsv(csv, 'PLN');
 
     expect(rowCount).toBe(2);
     expect(transactions).toHaveLength(1);

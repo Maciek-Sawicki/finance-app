@@ -165,8 +165,8 @@ describe('budget.service', () => {
       const currencyService = createFakeCurrencyService();
       budgetRepository.findById.mockResolvedValue(budget());
       transactionRepository.aggregateCategorySpendByCurrency.mockResolvedValue([
-        { _id: 'USD', totalCents: 10000 },
-        { _id: 'EUR', totalCents: 5000 },
+        { _id: 'USD', totalMills: 100000 },
+        { _id: 'EUR', totalMills: 50000 },
       ]);
       currencyService.convertCurrency.mockImplementation((amount: number, from: string, to: string) =>
         Promise.resolve(from === to ? amount : amount * 2)
@@ -328,7 +328,7 @@ describe('budget.service', () => {
       const currencyService = createFakeCurrencyService();
       // 100 EUR limit = 200 USD; 150 USD spent is still under it
       budgetRepository.findByCategory.mockResolvedValue([budget({ amount: 100, currency: 'EUR', endDate: new Date('2099-01-01') })]);
-      transactionRepository.aggregateCategorySpendByCurrency.mockResolvedValue([{ _id: 'USD', totalCents: 15000 }]);
+      transactionRepository.aggregateCategorySpendByCurrency.mockResolvedValue([{ _id: 'USD', totalMills: 150000 }]);
       currencyService.convertCurrency.mockImplementation((amount: number, from: string, to: string) =>
         Promise.resolve(from === to ? amount : amount * 2)
       );

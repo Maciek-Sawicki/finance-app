@@ -53,6 +53,16 @@ describe('exchangeRate.service', () => {
       expect(result).toBe(50);
     });
 
+    it('rounds the result to the target currency\'s minor unit', async () => {
+      const repository = createFakeRepository();
+      repository.findLatest.mockResolvedValue({ base: 'USD', rates: { USD: 1, JPY: 156.789, KWD: 0.30712 } } as unknown as LatestDoc);
+      const service = createExchangeRateService(repository);
+
+      expect(await service.convertCurrency(10, 'USD', 'JPY')).toBe(1568);
+      expect(await service.convertCurrency(10, 'USD', 'KWD')).toBe(3.071);
+      expect(await service.convertCurrency(1000, 'JPY', 'USD')).toBe(6.38);
+    });
+
     it('caches rates so repeated conversions do not re-query the repository', async () => {
       const repository = createFakeRepository();
       repository.findLatest.mockResolvedValue({ base: 'USD', rates: { USD: 1, EUR: 0.5, PLN: 4 } } as unknown as LatestDoc);

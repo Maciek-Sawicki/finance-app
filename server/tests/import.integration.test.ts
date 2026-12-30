@@ -95,7 +95,7 @@ describe('import.service (integration, real MongoDB transaction)', () => {
 
     // Statement rows are booked, so they count toward the balance.
     const balance = await transactionRepository.aggregateAccountBalance(userId, accountId);
-    expect(balance!.incomeSettledCents - balance!.expenseSettledCents).toBe(300000 - 2400 - 4999);
+    expect(balance!.incomeSettledMills - balance!.expenseSettledMills).toBe(3000000 - 24000 - 49990);
   });
 
   it('rolls back the Import record when writing the transactions fails', async () => {

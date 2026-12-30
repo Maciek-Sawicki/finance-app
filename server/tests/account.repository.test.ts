@@ -81,10 +81,10 @@ describe('transaction.repository balance aggregations', () => {
 
     const agg = await transactionRepository.aggregateAccountBalance(userId, accountId);
 
-    expect(agg!.incomeSettledCents).toBe(10000);
-    expect(agg!.expenseSettledCents).toBe(3000);
-    expect(agg!.incomeAllCents).toBe(15000);
-    expect(agg!.expenseAllCents).toBe(3000);
+    expect(agg!.incomeSettledMills).toBe(100000);
+    expect(agg!.expenseSettledMills).toBe(30000);
+    expect(agg!.incomeAllMills).toBe(150000);
+    expect(agg!.expenseAllMills).toBe(30000);
   });
 
   it('aggregateBalancesByAccount groups every account of a user in a single query', async () => {
@@ -99,8 +99,8 @@ describe('transaction.repository balance aggregations', () => {
 
     const balancesByAccount = await transactionRepository.aggregateBalancesByAccount(userId);
 
-    expect(balancesByAccount.get(accountA.toString())!.incomeSettledCents).toBe(10000);
-    expect(balancesByAccount.get(accountB.toString())!.expenseSettledCents).toBe(4000);
+    expect(balancesByAccount.get(accountA.toString())!.incomeSettledMills).toBe(100000);
+    expect(balancesByAccount.get(accountB.toString())!.expenseSettledMills).toBe(40000);
   });
 
   it('sums to the exact cent, where adding the stored floats directly would drift', async () => {
@@ -114,14 +114,14 @@ describe('transaction.repository balance aggregations', () => {
 
     const agg = await transactionRepository.aggregateAccountBalance(userId, accountId);
 
-    expect(agg!.expenseSettledCents).toBe(10000); // 1000 x 0.10
-    expect(agg!.incomeSettledCents).toBe(50); // 0.1 + 0.1 + 0.1 + 0.2
+    expect(agg!.expenseSettledMills).toBe(100000); // 1000 x 0.10
+    expect(agg!.incomeSettledMills).toBe(500); // 0.1 + 0.1 + 0.1 + 0.2
   });
 
-  it('turns each stored amount into an exact integer number of cents before adding', async () => {
+  it('turns each stored amount into an exact integer number of mills before adding', async () => {
     const accountId = new mongoose.Types.ObjectId();
     const categoryId = new mongoose.Types.ObjectId();
-    // 1.15 * 100 is 114.99999999999999 in floating point, 4.35 * 100 is 434.99999999999994
+    // 1.15 * 1000 is 1149.9999999999998 in floating point
     await Transaction.insertMany([
       { userId, accountId, categoryId, type: 'expense', amount: 1.15, settled: true },
       { userId, accountId, categoryId, type: 'income', amount: 4.35, settled: true },
@@ -129,8 +129,22 @@ describe('transaction.repository balance aggregations', () => {
 
     const agg = await transactionRepository.aggregateAccountBalance(userId, accountId);
 
-    expect(agg!.expenseSettledCents).toBe(115);
-    expect(agg!.incomeSettledCents).toBe(435);
+    expect(agg!.expenseSettledMills).toBe(1150);
+    expect(agg!.incomeSettledMills).toBe(4350);
+  });
+
+  it('sums 3-decimal currencies (KWD) exactly, without knowing the currency', async () => {
+    const accountId = new mongoose.Types.ObjectId();
+    const categoryId = new mongoose.Types.ObjectId();
+    await Transaction.insertMany([
+      { userId, accountId, categoryId, type: 'income', amount: 12.345, settled: true },
+      { userId, accountId, categoryId, type: 'income', amount: 0.001, settled: true },
+      { userId, accountId, categoryId, type: 'income', amount: 0.002, settled: true },
+    ]);
+
+    const agg = await transactionRepository.aggregateAccountBalance(userId, accountId);
+
+    expect(agg!.incomeSettledMills).toBe(12348);
   });
 
   it('deleteByAccount only removes transactions for the given account and user', async () => {

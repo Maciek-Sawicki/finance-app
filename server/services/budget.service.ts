@@ -6,7 +6,7 @@ import * as exchangeRateService from "./exchangeRate.service.js";
 import type { CurrencyService } from "./exchangeRate.service.js";
 import type { BudgetAttrs } from "../models/budget.model.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
-import { fromCents, roundMoney, sumCents, toCents } from "../libs/utils/money.js";
+import { fromMills, roundMoney, sumMills, toMills } from "../libs/utils/money.js";
 import { DAY_MS, addDays, addMonths } from "../libs/utils/dates.js";
 
 type BudgetRepository = typeof budgetRepository;
@@ -75,7 +75,11 @@ const toDate = (value: Date | string | undefined, field: string): Date => {
 const normalize = (data: BudgetInput) => {
   const type = data.type ?? "fixed";
   if (!(BUDGET_TYPES as readonly string[]).includes(type)) throw domainError("type must be 'fixed' or 'recurring'.", 400);
-  if (data.amount === undefined || !(data.amount > 0)) throw domainError("amount must be a positive number.", 400);
+  if (!data.currency) throw domainError("currency is required.", 400);
+  const currency = data.currency;
+  // Checked after rounding: 0.4 JPY rounds to 0.
+  const amount = typeof data.amount === "number" ? roundMoney(data.amount, currency) : NaN;
+  if (!(amount > 0)) throw domainError("amount must be a positive number.", 400);
   const startDate = toDate(data.startDate, "startDate");
 
   if (type === "recurring") {
@@ -85,7 +89,7 @@ const normalize = (data: BudgetInput) => {
     }
     const anchorDay = startDate.getUTCDate();
     return {
-      type, amount: roundMoney(data.amount), startDate, anchorDay,
+      type, amount, startDate, anchorDay,
       recurrencePeriod: period as RecurrencePeriod,
       endDate: periodEnd(startDate, period as RecurrencePeriod, anchorDay),
       carryOver: data.carryOver ?? false,
@@ -96,7 +100,7 @@ const normalize = (data: BudgetInput) => {
   if (data.carryOver) throw domainError("Only recurring budgets can carry over unspent money.", 400);
   const endDate = toDate(data.endDate, "endDate");
   if (endDate < startDate) throw domainError("endDate must not be before startDate.", 400);
-  return { type, amount: roundMoney(data.amount), startDate, endDate, recurrencePeriod: null, anchorDay: null, carryOver: false };
+  return { type, amount, startDate, endDate, recurrencePeriod: null, anchorDay: null, carryOver: false };
 };
 
 export const createBudgetService = (
@@ -110,22 +114,22 @@ export const createBudgetService = (
     budget.categoryId instanceof mongoose.Types.ObjectId ? budget.categoryId : budget.categoryId?._id ?? null;
 
   // This period's limit: the configured amount plus anything carried over.
-  const limitOf = (budget: BudgetLike) => fromCents(toCents(budget.amount) + toCents(budget.carriedOver ?? 0));
+  const limitOf = (budget: BudgetLike) => fromMills(toMills(budget.amount) + toMills(budget.carriedOver ?? 0));
 
   // Spend in the category over the budget's days, converted to `currency`:
-  // per-currency totals converted and rounded to cents, then added as cents.
-  const spentCents = async (budget: BudgetLike, currency: string) => {
+  // per-currency totals converted and rounded to `currency`, then added as mills.
+  const spentMills = async (budget: BudgetLike, currency: string) => {
     const categoryId = categoryIdOf(budget);
     // Category deleted: its transactions are uncategorized now, nothing to count.
     if (!categoryId) return 0;
     const byCurrency = await transactionRepository.aggregateCategorySpendByCurrency(
       budget.userId, categoryId, budget.startDate, addDays(budget.endDate, 1)
     );
-    return sumCents(await Promise.all(
-      byCurrency.map(async ({ _id: from, totalCents }) =>
+    return sumMills(await Promise.all(
+      byCurrency.map(async ({ _id: from, totalMills }) =>
         from === currency
-          ? totalCents
-          : toCents(await currencyService.convertCurrency(fromCents(totalCents), from as string, currency))
+          ? totalMills
+          : toMills(await currencyService.convertCurrency(fromMills(totalMills), from as string, currency))
       )
     ));
   };
@@ -133,7 +137,7 @@ export const createBudgetService = (
   const withProgress = async (budget: LeanBudget, targetCurrency: string) => {
     const limit = limitOf(budget);
     const [spent, convertedLimit] = await Promise.all([
-      spentCents(budget, targetCurrency).then(fromCents),
+      spentMills(budget, targetCurrency).then(fromMills),
       budget.currency === targetCurrency ? limit : currencyService.convertCurrency(limit, budget.currency, targetCurrency),
     ]);
 
@@ -143,7 +147,7 @@ export const createBudgetService = (
       limit,
       originalAmount: limit,
       originalCurrency: budget.currency,
-      convertedAmount: roundMoney(convertedLimit),
+      convertedAmount: roundMoney(convertedLimit, targetCurrency),
       spent,
       progress: convertedLimit > 0 ? (spent / convertedLimit) * 100 : 0,
       targetCurrency,
@@ -197,6 +201,7 @@ export const createBudgetService = (
 
     const merged: BudgetInput = {
       amount: data.amount ?? existing.amount,
+      currency: data.currency ?? existing.currency,
       startDate: data.startDate ?? existing.startDate,
       endDate: data.endDate ?? existing.endDate,
       type: data.type ?? existing.type ?? undefined,
@@ -252,7 +257,7 @@ export const createBudgetService = (
       }
 
       const carriedOver = current.carryOver
-        ? fromCents(Math.max(0, toCents(limitOf(current)) - await spentCents(current, current.currency)))
+        ? fromMills(Math.max(0, toMills(limitOf(current)) - await spentMills(current, current.currency)))
         : 0;
       const startDate = addDays(current.endDate, 1);
       const period = current.recurrencePeriod as RecurrencePeriod;

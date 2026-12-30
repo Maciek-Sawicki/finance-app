@@ -149,8 +149,8 @@ describe('transaction.repository', () => {
       );
 
       expect(result.sort((a, b) => a._id!.localeCompare(b._id!))).toEqual([
-        { _id: 'EUR', totalCents: 4000 },
-        { _id: 'USD', totalCents: 10000 },
+        { _id: 'EUR', totalMills: 40000 },
+        { _id: 'USD', totalMills: 100000 },
       ]);
     });
   });
@@ -171,8 +171,8 @@ describe('transaction.repository', () => {
 
       expect(result).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ _id: { month: '2026-01', type: 'income', currency: 'USD' }, totalCents: 100000 }),
-          expect.objectContaining({ _id: { month: '2026-01', type: 'expense', currency: 'USD' }, totalCents: 30000 }),
+          expect.objectContaining({ _id: { month: '2026-01', type: 'income', currency: 'USD' }, totalMills: 1000000 }),
+          expect.objectContaining({ _id: { month: '2026-01', type: 'expense', currency: 'USD' }, totalMills: 300000 }),
         ])
       );
       expect(result).toHaveLength(2);

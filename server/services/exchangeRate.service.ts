@@ -71,8 +71,9 @@ export const createExchangeRateService = (
       throw new Error(`Unsupported currency: ${from} or ${to}`);
     }
 
-    // The one place fractions of a cent appear - rounded straight back to cents.
-    return roundMoney((amount / rateFrom) * rateTo);
+    // The one place fractions of a minor unit appear - rounded straight back
+    // to the target currency's minor unit (see libs/utils/money.ts).
+    return roundMoney((amount / rateFrom) * rateTo, to);
   };
 
   // Fetches rates unless the latest stored ones are recent. Called at startup,

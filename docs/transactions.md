@@ -27,7 +27,7 @@ Create an income or expense transaction.
 - `categoryId`, `accountId`, `type`, `amount` are required.
 - `accountId`/`categoryId` must belong to the caller (`404` otherwise). A `transfer`-type category (the "Transfer" category transfers create) is reserved for transfers (`400`).
 - `type`: `"income"` or `"expense"`.
-- `amount` must be a positive number. It is rounded to whole cents, half away from zero (`1.005` → `1.01`).
+- `amount` must be a positive number. It is rounded to the account currency's minor unit, half away from zero: `1.005` → `1.01` for PLN, `1234.5` → `1235` for JPY, 3 decimals for KWD. An amount that rounds to zero (`0.4` on a JPY account) is rejected (`400`).
 - `settled`: whether the transaction is confirmed (affects the live-computed account balance).
 - `exclude`: exclude from analytics/summaries.
 

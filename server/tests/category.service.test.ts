@@ -46,8 +46,8 @@ describe('category.service.remove (integration)', () => {
 
     // Uncategorized transactions still count in the balance and show up as "Uncategorized" in the breakdown.
     const breakdown = await transactionRepository.aggregateCategoryTotalsByPeriod(userId, 'expense', '%Y');
-    expect(breakdown.map((r) => [r._id.categoryId?.toString() ?? null, r.totalCents]).sort()).toEqual(
-      [[null, 2000], [rent._id.toString(), 1000]].sort()
+    expect(breakdown.map((r) => [r._id.categoryId?.toString() ?? null, r.totalMills]).sort()).toEqual(
+      [[null, 20000], [rent._id.toString(), 10000]].sort()
     );
   });
 

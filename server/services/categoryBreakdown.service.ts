@@ -2,7 +2,7 @@ import * as transactionRepository from "../repositories/transaction.repository.j
 import * as exchangeRateService from "./exchangeRate.service.js";
 import type { CurrencyService } from "./exchangeRate.service.js";
 import type { Id } from "../types/common.js";
-import { fromCents, sumCents, toCents } from "../libs/utils/money.js";
+import { fromMills, sumMills, toMills } from "../libs/utils/money.js";
 
 type TransactionRepository = typeof transactionRepository;
 
@@ -10,7 +10,7 @@ interface CategoryBucket {
   name: string;
   icon: string | null;
   color: string | null;
-  centsByCurrency: Record<string, number>; // integer cents
+  millsByCurrency: Record<string, number>; // integer mills
 }
 
 interface CategoryResult {
@@ -49,46 +49,46 @@ export const createCategoryBreakdownService = (
           name: item.categoryName || "Uncategorized",
           icon: item.icon || null,
           color: item.color || null,
-          centsByCurrency: {},
+          millsByCurrency: {},
         };
       }
       const currency = item._id.currency || targetCurrency;
-      const sums = periodMap[period][catId].centsByCurrency;
-      sums[currency] = (sums[currency] || 0) + item.totalCents;
+      const sums = periodMap[period][catId].millsByCurrency;
+      sums[currency] = (sums[currency] || 0) + item.totalMills;
     });
 
     const result: Record<string, CategoryResult[]> = {};
 
     for (const [period, categories] of Object.entries(periodMap)) {
-      // Each category's per-currency totals are converted and rounded to cents
-      // on their own, then the cents are added (see libs/utils/money.ts).
+      // Each category's per-currency totals are converted and rounded to the target currency
+      // on their own, then the mills are added (see libs/utils/money.ts).
       const totals = await Promise.all(Object.entries(categories).map(async ([catId, cat]) => {
-        const totalCents = sumCents(await Promise.all(Object.entries(cat.centsByCurrency).map(async ([currency, cents]) =>
+        const totalMills = sumMills(await Promise.all(Object.entries(cat.millsByCurrency).map(async ([currency, mills]) =>
           currency === targetCurrency
-            ? cents
-            : toCents(await currencyService.convertCurrency(fromCents(cents), currency, targetCurrency))
+            ? mills
+            : toMills(await currencyService.convertCurrency(fromMills(mills), currency, targetCurrency))
         )));
-        return { catId, cat, totalCents };
+        return { catId, cat, totalMills };
       }));
-      const allCents = sumCents(totals.map((t) => t.totalCents));
-      const percentOf = (cents: number) => (allCents ? Number(((cents / allCents) * 100).toFixed(2)) : 0);
+      const allMills = sumMills(totals.map((t) => t.totalMills));
+      const percentOf = (mills: number) => (allMills ? Number(((mills / allMills) * 100).toFixed(2)) : 0);
 
-      const sorted = totals.sort((a, b) => b.totalCents - a.totalCents);
+      const sorted = totals.sort((a, b) => b.totalMills - a.totalMills);
       const top = limit && sorted.length > limit ? sorted.slice(0, limit) : sorted;
-      let categoriesArray: CategoryResult[] = top.map(({ catId, cat, totalCents }) => ({
+      let categoriesArray: CategoryResult[] = top.map(({ catId, cat, totalMills }) => ({
         categoryId: catId,
         name: cat.name,
         icon: cat.icon,
         color: cat.color,
-        total: fromCents(totalCents),
-        percent: percentOf(totalCents),
+        total: fromMills(totalMills),
+        percent: percentOf(totalMills),
       }));
 
       if (top.length < sorted.length) {
-        const otherCents = sumCents(sorted.slice(top.length).map((t) => t.totalCents));
+        const otherMills = sumMills(sorted.slice(top.length).map((t) => t.totalMills));
         categoriesArray = [
           ...categoriesArray,
-          { categoryId: "Other", name: "Other", icon: null, color: null, total: fromCents(otherCents), percent: percentOf(otherCents) },
+          { categoryId: "Other", name: "Other", icon: null, color: null, total: fromMills(otherMills), percent: percentOf(otherMills) },
         ];
       }
 

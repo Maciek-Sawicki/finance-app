@@ -44,7 +44,7 @@ const whitelist = (data: RecurringTransactionInput): RecurringTransactionInput =
   if (data.name !== undefined) result.name = data.name;
   if (data.categoryId !== undefined) result.categoryId = data.categoryId;
   if (data.accountId !== undefined) result.accountId = data.accountId;
-  if (data.amount !== undefined) result.amount = roundMoney(data.amount);
+  if (data.amount !== undefined) result.amount = data.amount; // rounded once the account's currency is known
   if (data.frequency !== undefined) result.frequency = data.frequency;
   if (data.customInterval !== undefined) result.customInterval = data.customInterval;
   if (data.nextDueDate !== undefined) result.nextDueDate = data.nextDueDate;
@@ -65,8 +65,9 @@ export const createRecurringTransactionService = (
   // actually belong to this user, a caller could point a recurring
   // transaction at someone else's account/category.
   const assertOwnedRefs = async (userId: Id, data: Pick<RecurringTransactionInput, "accountId" | "categoryId">) => {
+    let account: Awaited<ReturnType<AccountRepository["findById"]>> | undefined;
     if (data.accountId !== undefined) {
-      const account = await accountRepository.findById(userId, data.accountId);
+      account = await accountRepository.findById(userId, data.accountId);
       if (!account) throw domainError("Account not found", 404);
     }
     if (data.categoryId !== undefined) {
@@ -74,6 +75,15 @@ export const createRecurringTransactionService = (
       if (!category) throw domainError("Category not found", 404);
       if (!isTransactionType(category.type)) throw domainError("Category must be an income or expense category", 400);
     }
+    return account;
+  };
+
+  // Rounded to the account currency's minor unit; 0.4 JPY rounds to 0.
+  const withRoundedAmount = (fields: RecurringTransactionInput, currency: string | undefined) => {
+    if (fields.amount === undefined || currency === undefined) return fields;
+    const amount = roundMoney(fields.amount, currency);
+    if (!(amount > 0)) throw domainError("amount must be a positive number", 400);
+    return { ...fields, amount };
   };
 
   const list = (userId: Id) => repository.findByUser(userId);
@@ -90,13 +100,22 @@ export const createRecurringTransactionService = (
     fields.nextDueDate !== undefined ? { ...fields, anchorDay: new Date(fields.nextDueDate).getUTCDate() } : fields;
 
   const create = async (userId: Id, data: RecurringTransactionInput) => {
-    await assertOwnedRefs(userId, data);
-    return repository.create({ ...withAnchorDay(whitelist(data)), userId } as mongoose.AnyKeys<RecurringTransactionAttrs>);
+    const account = await assertOwnedRefs(userId, data);
+    const fields = withRoundedAmount(withAnchorDay(whitelist(data)), account?.currency);
+    return repository.create({ ...fields, userId } as mongoose.AnyKeys<RecurringTransactionAttrs>);
   };
 
   const update = async (userId: Id, id: Id, data: RecurringTransactionInput) => {
-    await assertOwnedRefs(userId, data);
-    const updated = await repository.updateById(userId, id, withAnchorDay(whitelist(data)) as Partial<RecurringTransactionAttrs>);
+    const newAccount = await assertOwnedRefs(userId, data);
+    let currency = newAccount?.currency;
+    if (data.amount !== undefined && currency === undefined) {
+      const existing = await repository.findById(userId, id);
+      if (!existing) throw domainError("Recurring transaction not found", 404);
+      currency = (await accountRepository.findById(userId, existing.accountId))?.currency ?? undefined;
+      if (currency === undefined) throw domainError("Account not found", 404);
+    }
+    const fields = withRoundedAmount(withAnchorDay(whitelist(data)), currency);
+    const updated = await repository.updateById(userId, id, fields as Partial<RecurringTransactionAttrs>);
     if (!updated) throw domainError("Recurring transaction not found", 404);
     return updated;
   };

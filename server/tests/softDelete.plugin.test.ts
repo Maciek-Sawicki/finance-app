@@ -53,7 +53,7 @@ describe('softDelete plugin', () => {
     await transactionRepository.deleteById(userId, removed._id);
 
     const balance = await transactionRepository.aggregateAccountBalance(userId, accountId);
-    expect(balance!.incomeSettledCents).toBe(10000);
+    expect(balance!.incomeSettledMills).toBe(100000);
 
     expect(await Transaction.findOne({ _id: kept._id })).not.toBeNull();
   });

@@ -38,7 +38,7 @@ const createFakeCurrencyService = (): jest.Mocked<CurrencyService> =>
 // over a fixed USD-based rate table.
 const convertWithRates = (rates: Record<string, number>) => async (amount: number, from: string, to: string) => {
   if (!rates[from] || !rates[to]) throw new Error(`Unsupported currency: ${from} or ${to}`);
-  return roundMoney((amount / rates[from]!) * rates[to]!);
+  return roundMoney((amount / rates[from]!) * rates[to]!, to);
 };
 
 // Tests use readable string ids ('acc1', 'user1') instead of real
@@ -66,8 +66,8 @@ describe('account.service', () => {
       accountRepository.findByUser.mockResolvedValue([account({ _id: 'acc1' }), account({ _id: 'acc2' })]);
       transactionRepository.aggregateBalancesByAccount.mockResolvedValue(
         new Map([
-          ['acc1', { incomeSettledCents: 5000, expenseSettledCents: 2000, incomeAllCents: 5000, expenseAllCents: 2000 }],
-          ['acc2', { incomeSettledCents: 0, expenseSettledCents: 0, incomeAllCents: 0, expenseAllCents: 0 }],
+          ['acc1', { incomeSettledMills: 50000, expenseSettledMills: 20000, incomeAllMills: 50000, expenseAllMills: 20000 }],
+          ['acc2', { incomeSettledMills: 0, expenseSettledMills: 0, incomeAllMills: 0, expenseAllMills: 0 }],
         ]) as unknown as BalancesByAccount
       );
       const service = createAccountService(accountRepository, transactionRepository, createFakeCurrencyService());
@@ -121,7 +121,7 @@ describe('account.service', () => {
       const transactionRepository = createFakeTransactionRepository();
       accountRepository.findDefault.mockResolvedValue(account({ startingBalance: 1000 }));
       transactionRepository.aggregateAccountBalance.mockResolvedValue({
-        incomeSettledCents: 10000, expenseSettledCents: 30000, incomeAllCents: 15000, expenseAllCents: 30000,
+        incomeSettledMills: 100000, expenseSettledMills: 300000, incomeAllMills: 150000, expenseAllMills: 300000,
       } as unknown as BalanceAgg);
       const service = createAccountService(accountRepository, transactionRepository, createFakeCurrencyService());
 

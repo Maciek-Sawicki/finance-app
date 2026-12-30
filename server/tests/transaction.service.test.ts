@@ -27,7 +27,7 @@ const createFakeTransactionRepository = (): TransactionRepository =>
 // tests don't each need their own account/category stub - tests that care
 // about the ownership check itself override findById explicitly.
 const createFakeAccountRepository = (): AccountRepository =>
-  ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1' }) } as unknown as AccountRepository);
+  ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1', currency: 'USD' }) } as unknown as AccountRepository);
 
 const createFakeCategoryRepository = (): CategoryRepository =>
   ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1' }) } as unknown as CategoryRepository);
@@ -49,6 +49,20 @@ describe('transaction.service', () => {
       await service.create('user1', { categoryId: 'cat1', accountId: 'acc1', type: 'expense', amount: 1.005 });
 
       expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 1.01 }));
+    });
+
+    it('rounds to the account currency\'s minor unit and rejects what rounds to zero', async () => {
+      const repo = createFakeTransactionRepository();
+      repo.create.mockResolvedValue({ _id: 'tx1' } as unknown as TransactionDoc);
+      const accounts = createFakeAccountRepository();
+      accounts.findById.mockResolvedValue({ _id: 'acc1', currency: 'JPY' } as unknown as Awaited<ReturnType<AccountRepository['findById']>>);
+      const service = createTransactionService(repo, accounts, createFakeCategoryRepository(), createFakeTransfers());
+
+      await service.create('user1', { categoryId: 'cat1', accountId: 'acc1', type: 'expense', amount: 1234.5 });
+      expect(repo.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 1235 }));
+
+      await expect(service.create('user1', { categoryId: 'cat1', accountId: 'acc1', type: 'expense', amount: 0.4 }))
+        .rejects.toMatchObject({ status: 400 });
     });
 
     it('rounds the amount and defaults date/settled/exclude', async () => {
@@ -129,6 +143,7 @@ describe('transaction.service', () => {
 
     it('only forwards whitelisted fields, dropping anything else the caller sent', async () => {
       const repo = createFakeTransactionRepository();
+      repo.findById.mockResolvedValue({ _id: 'tx1', accountId: { _id: 'acc1', currency: 'USD' } } as unknown as TransactionDoc);
       repo.updateById.mockResolvedValue({ _id: 'tx1' } as unknown as TransactionDoc);
       const service = createService(repo);
 

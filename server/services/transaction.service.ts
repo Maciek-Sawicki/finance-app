@@ -50,8 +50,9 @@ export const createTransactionService = (
   // actually belong to this user, a caller could write a transaction onto
   // (and later, via populate, read details of) someone else's account.
   const assertOwnedRefs = async (userId: Id, data: Pick<TransactionInput, "accountId" | "categoryId">) => {
+    let account: Awaited<ReturnType<AccountRepository["findById"]>> | undefined;
     if (data.accountId !== undefined) {
-      const account = await accountRepository.findById(userId, data.accountId);
+      account = await accountRepository.findById(userId, data.accountId);
       if (!account) throw domainError("Account not found.", 404);
     }
     if (data.categoryId !== undefined) {
@@ -59,17 +60,25 @@ export const createTransactionService = (
       if (!category) throw domainError("Category not found.", 404);
       if (category.type === "transfer") throw domainError("Transfer categories are reserved for transfers between accounts.", 400);
     }
+    return account;
+  };
+
+  // Rounded to the account currency's minor unit; 0.4 JPY rounds to 0.
+  const roundAmount = (amount: number, currency: string) => {
+    const rounded = roundMoney(amount, currency);
+    if (!(rounded > 0)) throw domainError("amount must be a positive number.", 400);
+    return rounded;
   };
 
   const create = async (userId: Id, data: Required<Pick<TransactionInput, "accountId" | "type" | "amount">> & TransactionInput) => {
-    await assertOwnedRefs(userId, data);
+    const account = await assertOwnedRefs(userId, data);
 
     return transactionRepository.create({
       userId,
       categoryId: data.categoryId,
       accountId: data.accountId,
       type: data.type,
-      amount: roundMoney(data.amount),
+      amount: roundAmount(data.amount, account!.currency),
       date: data.date || Date.now(),
       settled: data.settled || false,
       description: data.description,
@@ -82,18 +91,26 @@ export const createTransactionService = (
   // Only these fields may be changed by a client - accepting the raw request
   // body here would let a caller overwrite userId/transferId/importId.
   const update = async (userId: Id, transactionId: Id, data: TransactionInput) => {
+    // amount is one of the locked fields, so `existing` is loaded whenever it changes.
+    let existing: Awaited<ReturnType<TransactionRepository["findById"]>> = null;
     if (TRANSFER_LOCKED_FIELDS.some((field) => data[field] !== undefined)) {
-      const existing = await transactionRepository.findById(userId, transactionId);
+      existing = await transactionRepository.findById(userId, transactionId);
       if (existing?.transferId) throw domainError(TRANSFER_LEG_ERROR, 400);
     }
 
-    await assertOwnedRefs(userId, data);
+    const newAccount = await assertOwnedRefs(userId, data);
 
     const updateData: TransactionInput = {};
     if (data.categoryId !== undefined) updateData.categoryId = data.categoryId;
     if (data.accountId !== undefined) updateData.accountId = data.accountId;
     if (data.type !== undefined) updateData.type = data.type;
-    if (data.amount !== undefined) updateData.amount = roundMoney(data.amount);
+    if (data.amount !== undefined) {
+      // The currency of the account the transaction ends up on.
+      const currentAccount = existing?.accountId as { currency?: string } | null | undefined;
+      const currency = newAccount?.currency ?? currentAccount?.currency;
+      if (!currency) return null; // transaction (or its account) not found
+      updateData.amount = roundAmount(data.amount, currency);
+    }
     if (data.date !== undefined) updateData.date = data.date;
     if (data.settled !== undefined) updateData.settled = data.settled;
     if (data.description !== undefined) updateData.description = data.description;

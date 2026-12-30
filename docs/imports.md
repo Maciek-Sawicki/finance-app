@@ -28,12 +28,14 @@ Rate limited: 5 requests / min. Upload a CSV file to create an import.
 | Column | Aliases | Description |
 |--------|---------|-------------|
 | `date` | `data` | `YYYY-MM-DD` (a time part after it is ignored), `YYYY/MM/DD`, or day-first `DD.MM.YYYY`, `DD-MM-YYYY`, `DD/MM/YYYY`. Day-first is never read US-style as month-first. Stored as that day at UTC midnight. Impossible dates (`31.02.2026`) are rejected |
-| `amount` | `kwota` | Positive = income, negative = expense. `.` or `,` as the decimal separator, spaces allowed as thousands separators (`-1 234,56`). Other forms (`1.234,56`, `1e3`, `0x10`, a currency suffix) and zero are rejected. Rounded to whole cents (half away from zero) |
+| `amount` | `kwota` | Positive = income, negative = expense. `.` or `,` as the decimal separator, spaces allowed as thousands separators (`-1 234,56`). Other forms (`1.234,56`, `1e3`, `0x10`, a currency suffix) and zero are rejected. Rounded to the account currency's minor unit (whole yen for JPY, cents for PLN, 3 places for KWD), half away from zero. A value that rounds to zero is rejected |
 | `description` | `opis` | Optional description |
 
 Rows with a missing/invalid date or amount are skipped and recorded in `importErrors` (`skippedCount`), not fatal to the whole import. Row numbers count data rows, starting at 1 for the first row after the header.
 
 **Duplicates**: a row is skipped when the account already has a transaction on the same day with the same type and amount. That covers an earlier import (the same file twice, overlapping statements) as well as one entered by hand, a transfer, or a recurring rule. Matches are counted, so two identical rows in the file against one existing transaction import exactly one. The description isn't compared, because hand-entered descriptions rarely match the bank's wording. Skipped rows are reported in `duplicateCount` and `duplicateRows` (row numbers). Soft-deleted transactions don't count as existing.
+
+Known limit: two imports into the same account running at the same moment can both miss each other's rows and import them twice, because each checks for duplicates before either has written. That needs a double upload within the same second or two. Delete the second import (`DELETE /:id`) to undo it.
 
 Imported transactions are `settled: true` (bank statement rows are already booked, so they count toward the account balance) and have `categoryId: null` until categorized.
 

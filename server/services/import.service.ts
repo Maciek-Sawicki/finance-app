@@ -11,7 +11,7 @@ import * as transactionRepository from "../repositories/transaction.repository.j
 import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
-import { roundMoney, toCents } from "../libs/utils/money.js";
+import { roundMoney, toMills } from "../libs/utils/money.js";
 import { DAY_MS } from "../libs/utils/dates.js";
 
 type ImportRepository = typeof importRepository;
@@ -84,7 +84,8 @@ export const parseAmount = (value: string): number | null => {
 
 // Pure - no I/O - so it's testable without a database. Kept as a named
 // export for that reason even though createImportService is the only caller.
-export const parseCsv = (csvText: string): ParseCsvResult => {
+// `currency` is the target account's: amounts are rounded to its minor unit.
+export const parseCsv = (csvText: string, currency: string): ParseCsvResult => {
   const firstLine = csvText.split(/\r?\n/)[0] ?? "";
   const delimiter = firstLine.includes(";") ? ";" : ",";
 
@@ -119,7 +120,8 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
       errors.push({ rowNumber, message: "Invalid date or amount format" });
       return;
     }
-    if (toCents(amountNum) === 0) {
+    const amount = roundMoney(Math.abs(amountNum), currency);
+    if (amount === 0) {
       errors.push({ rowNumber, message: "Amount is zero" });
       return;
     }
@@ -127,7 +129,7 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
     transactions.push({
       rowNumber,
       date,
-      amount: roundMoney(Math.abs(amountNum)),
+      amount,
       type: amountNum < 0 ? "expense" : "income",
       description,
       categoryId: null,
@@ -138,7 +140,7 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
 };
 
 const duplicateKey = (t: { date: Date; type: string; amount: number }) =>
-  `${new Date(t.date).toISOString().slice(0, 10)}|${t.type}|${toCents(t.amount)}`;
+  `${new Date(t.date).toISOString().slice(0, 10)}|${t.type}|${toMills(t.amount)}`;
 
 interface CreateImportInput {
   accountId?: Id;
@@ -191,7 +193,7 @@ export const createImportService = (
     const account = await accountRepository.findById(userId, accountId);
     if (!account) throw domainError("Account not found.", 404);
 
-    const { rowCount, transactions: parsed, errors } = parseCsv(decodeCsv(file.buffer));
+    const { rowCount, transactions: parsed, errors } = parseCsv(decodeCsv(file.buffer), account.currency);
     const { fresh: transactions, duplicateRows } = await splitOffDuplicates(userId, accountId, parsed);
     const importId = new mongoose.Types.ObjectId();
 
