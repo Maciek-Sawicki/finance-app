@@ -8,6 +8,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +47,9 @@ export const EditAccountDialog = ({
         icon: account.icon,
       });
     }
-  }, [account]);
+  }, [account, open]); // also on open, so cancelled edits do not come back
+
+  const [saving, setSaving] = useState(false);
 
   const handleChange = (field: keyof Account, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -53,7 +57,16 @@ export const EditAccountDialog = ({
 
   const handleSubmit = async () => {
     if (!account) return;
-    await onSave(account._id, form);
+    setSaving(true);
+    try {
+      await onSave(account._id, form);
+    } catch (err) {
+      console.error("Could not save the account. Try again.", err);
+      toast.error("Could not save the account. Try again.");
+      return; // keep the dialog open with what was typed
+    } finally {
+      setSaving(false);
+    }
     onClose();
   };
 
@@ -119,7 +132,10 @@ export const EditAccountDialog = ({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit}>Save</Button>
+          <Button onClick={handleSubmit} disabled={!form.name?.trim() || saving}>
+            {saving && <Spinner />}
+            Save
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

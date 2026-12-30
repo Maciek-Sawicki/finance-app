@@ -104,6 +104,20 @@ describe('transaction.repository', () => {
       expect(await transactionRepository.count(userId, {})).toBe(3);
     });
 
+    it('pages rows of the same day in a stable order, newest entry first', async () => {
+      const date = new Date('2026-01-01');
+      for (const amount of [1, 2, 3]) {
+        await transactionRepository.create({
+          userId, accountId, categoryId, type: 'expense', amount, date, createdAt: new Date(2026, 0, 1, amount),
+        });
+      }
+
+      const pages = await Promise.all(
+        [0, 1, 2].map((skip) => transactionRepository.findPaginated(userId, {}, { skip, limit: 1 }))
+      );
+      expect(pages.flat().map((t) => t.amount)).toEqual([3, 2, 1]);
+    });
+
     it('applies an additional filter such as type', async () => {
       await transactionRepository.createMany([
         { userId, accountId, categoryId, type: 'income', amount: 1 },

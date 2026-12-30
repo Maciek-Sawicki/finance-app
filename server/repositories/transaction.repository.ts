@@ -157,7 +157,8 @@ export const toggleSettledById = (userId: Id, transactionId: Id) =>
 
 export const findPaginated = (userId: Id, filter: mongoose.QueryFilter<TransactionAttrs>, { skip, limit }: { skip: number; limit: number }) =>
   Transaction.find({ userId, ...filter })
-    .sort({ date: -1 })
+    // _id breaks ties: without it rows of the same day can repeat or go missing between pages.
+    .sort({ date: -1, createdAt: -1, _id: -1 })
     .skip(skip)
     .limit(limit)
     .populate("categoryId accountId");

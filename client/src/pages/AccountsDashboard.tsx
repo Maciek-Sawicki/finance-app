@@ -1,17 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { isAxiosError } from "axios";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AccountCard, AccountCardSkeleton } from "@/components/Accounts/AccountCard";
 import { AccountsSummary } from "@/components/Accounts/AccountsSummary";
 import { CreateAccountDialog } from "@/components/Accounts/CreateAccountDialog";
-import type { Loadable } from "@/components/Dashboard/DashboardCard";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAccounts } from "@/contexts/AccountsContext";
+import { useConvertedAccounts } from "@/hooks/useConvertedAccounts";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
 import { sumMoney } from "@/lib/money";
 import type { Account } from "@/lib/types";
@@ -19,29 +18,9 @@ import { AccountsService } from "@/services/accounts";
 
 export default function AccountsDashboard() {
   const { currency, currencies, setCurrency, loading: settingsLoading } = useDisplayCurrency();
+  const { accounts, load } = useConvertedAccounts(currency, settingsLoading);
   const { refreshAccounts } = useAccounts(); // the sidebar's list
-  const [accounts, setAccounts] = useState<Loadable<Account[]>>();
   const [createOpen, setCreateOpen] = useState(false);
-
-  const latest = useRef(0);
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    try {
-      const data = await AccountsService.getAll(currency);
-      if (request === latest.current) setAccounts(data);
-    } catch (err) {
-      if (request !== latest.current) return;
-      // The API answers 404 when the user has no accounts.
-      if (isAxiosError(err) && err.response?.status === 404) return setAccounts([]);
-      console.error("Error loading accounts:", err);
-      setAccounts((previous) => previous ?? null);
-      toast.error("Accounts couldn't be refreshed.", { id: "accounts-load" });
-    }
-  }, [currency]);
-
-  useEffect(() => {
-    if (!settingsLoading) load();
-  }, [load, settingsLoading]);
 
   const handleCreate = async (data: Partial<Account>) => {
     await AccountsService.create(data);

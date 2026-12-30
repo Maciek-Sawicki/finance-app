@@ -15,7 +15,7 @@ export const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ child
         <RecurringTransactionsProvider>
           <div className="flex flex-1 h-svh overflow-hidden relative">
             <AppSidebar />
-            <SidebarInset className="flex flex-col flex-1 relative">
+            <SidebarInset className="relative flex min-w-0 flex-1 flex-col">
               <div className="flex h-12 shrink-0 items-center px-3">
                 <SidebarTrigger className="size-9" />
               </div>

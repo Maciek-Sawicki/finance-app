@@ -9,6 +9,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +48,7 @@ export const EditTransactionDialog = ({
 }: EditTransactionDialogProps) => {
   const [tab, setTab] = useState<"income" | "expense">("income");
   const [openDate, setOpenDate] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState<any>({
     accountId: "",
@@ -70,7 +73,7 @@ export const EditTransactionDialog = ({
         settled: transaction.settled ?? false,
       });
     }
-  }, [transaction]);
+  }, [transaction, open]); // also on open, so cancelled edits do not come back
 
   const handleChange = (field: string, value: any) => {
     setForm((prev: any) => ({ ...prev, [field]: value }));
@@ -97,7 +100,16 @@ export const EditTransactionDialog = ({
       settled: form.settled,
       exclude: form.exclude,
     };
-    await onSave(transaction._id, payload);
+    setSaving(true);
+    try {
+      await onSave(transaction._id, payload);
+    } catch (err) {
+      console.error("Could not save the transaction. Try again.", err);
+      toast.error("Could not save the transaction. Try again.");
+      return; // keep the dialog open with what was typed
+    } finally {
+      setSaving(false);
+    }
     onClose();
   };
 
@@ -239,7 +251,8 @@ export const EditTransactionDialog = ({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!isValid()}>
+          <Button onClick={handleSubmit} disabled={!isValid() || saving}>
+            {saving && <Spinner />}
             Save changes
           </Button>
         </DialogFooter>

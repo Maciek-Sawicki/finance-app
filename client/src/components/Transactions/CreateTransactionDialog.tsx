@@ -43,6 +43,8 @@ type CreateTransactionDialogProps = {
   onSave: (data: any) => Promise<void>;
   accounts: Account[];
   categories: Category[];
+  /** Preselected account, for a page about one account. */
+  defaultAccountId?: string;
 };
 
 export const CreateTransactionDialog = ({
@@ -51,16 +53,17 @@ export const CreateTransactionDialog = ({
   onSave,
   accounts,
   categories,
+  defaultAccountId = "",
 }: CreateTransactionDialogProps) => {
   const [tab, setTab] = useState<"income" | "expense" | "transfer">("income");
 
   const [openDate, setOpenDate] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [form, setForm] = useState<any>({
-    accountId: "",
+  const emptyForm = () => ({
+    accountId: defaultAccountId,
     categoryId: "",
-    fromAccountId: "",
+    fromAccountId: defaultAccountId,
     toAccountId: "",
     amount: "",
     toAmount: "",
@@ -68,8 +71,9 @@ export const CreateTransactionDialog = ({
     description: "",
     date: localDateString(),
     exclude: false,
-    settled: false,
+    settled: true,
   });
+  const [form, setForm] = useState<any>(emptyForm);
 
   const [exchangeRate, setExchangeRate] = useState<number | null>(null);
 
@@ -157,19 +161,7 @@ export const CreateTransactionDialog = ({
     }
     onClose();
 
-    setForm({
-      accountId: "",
-      categoryId: "",
-      fromAccountId: "",
-      toAccountId: "",
-      amount: "",
-      toAmount: "",
-      customToAmount: "",
-      description: "",
-      date: localDateString(),
-      exclude: false,
-      settled: false,
-    });
+    setForm(emptyForm());
     setExchangeRate(null);
   };
 
@@ -196,7 +188,10 @@ export const CreateTransactionDialog = ({
           <DialogDescription>Choose transaction type and fill in details.</DialogDescription>
         </DialogHeader>
 
-        <Tabs.Root value={tab} onValueChange={(val) => setTab(val as any)}>
+        <Tabs.Root value={tab} onValueChange={(val) => {
+          setTab(val as any);
+          handleChange("categoryId", ""); // income and expense have separate categories
+        }}>
           <Tabs.List className="grid grid-cols-3 gap-2 mb-4">
             {["income", "expense", "transfer"].map((t) => (
               <Tabs.Trigger
@@ -295,6 +290,19 @@ export const CreateTransactionDialog = ({
                       value={form.description}
                       onChange={(e) => handleChange("description", e.target.value)}
                     />
+                  </div>
+                  <div className="flex flex-col space-y-1">
+                    <div className="flex items-center space-x-2">
+                      <Label htmlFor="settled">Settled</Label>
+                      <Switch
+                        id="settled"
+                        checked={form.settled}
+                        onCheckedChange={(val) => handleChange("settled", val)}
+                      />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      Turn off if the money hasn't moved yet. It stays pending and doesn't change your balance.
+                    </p>
                   </div>
                   <div className="flex flex-col space-y-1">
                     <div className="flex items-center space-x-2">
