@@ -199,47 +199,27 @@ export type RecurringFrequency =
   | "yearly"
   | "custom";
 
+/** The API requires exactly one kind of interval to be set. */
 export type CustomInterval = {
-  everyXDays?: number | null;
-  everyXWeeks?: number | null;
-  everyXMonths?: number | null;
-  dayOfMonth?: number | null;
-  dayOfWeek?: 
-    | "Sunday"
-    | "Monday"
-    | "Tuesday"
-    | "Wednesday"
-    | "Thursday"
-    | "Friday"
-    | "Saturday"
-    | null;
-  weekOfMonth?: "First" | "Second" | "Third" | "Fourth" | "Last" | null;
+  everyXDays?: number;
+  everyXWeeks?: number;
+  everyXMonths?: number;
+  dayOfMonth?: number;
+  dayOfWeek?: string;
+  weekOfMonth?: string;
 };
 
 export interface RecurringTransaction {
   _id: string;
-  userId: string;
   name: string;
-  categoryId: any; 
-  accountId: any; 
+  categoryId: string;
+  accountId: string;
   amount: number;
-  currency: string;
-
   frequency: RecurringFrequency;
-  customInterval: CustomInterval;
-
+  customInterval?: CustomInterval;
   nextDueDate: string;
-  endDate?: string | null;
-
-  repeatCount: number;
-  maxRepeats?: number | null;
-
-  description?: string;
   isActive: boolean;
   settled: boolean;
-
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface ImportRecord {

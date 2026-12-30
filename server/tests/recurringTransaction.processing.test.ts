@@ -63,7 +63,7 @@ describe('recurringTransaction.service.processDue (integration, real MongoDB tra
     expect(booked).toBe(3);
     expect(await dates()).toEqual(['2026-01-31', '2026-02-28', '2026-03-31']);
     const transactions = await Transaction.find();
-    expect(transactions.every((t) => t.settled === true && t.type === 'expense' && t.amount === 1500)).toBe(true);
+    expect(transactions.every((t) => t.settled === true && t.type === 'expense' && t.amount === 1500 && t.description === 'Salary day')).toBe(true);
     const updated = await RecurringTransaction.findById(rule._id);
     expect(updated!.nextDueDate.toISOString().slice(0, 10)).toBe('2026-04-30');
   });
