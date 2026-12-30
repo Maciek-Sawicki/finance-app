@@ -1,7 +1,6 @@
 import api from "@/lib/api";
 import type { 
   Category,
-  YearlyCategoryStats,
   MonthlyCategoryStats
 } from "@/lib/types";
 
@@ -34,17 +33,6 @@ export const CategoriesService = {
 
   delete: async (id: string): Promise<void> => {
     await api.delete(`/categories/${id}`);
-  },
-
-  getTopYearlyCategories: async (
-    targetCurrency: string,
-    type: "expense" | "income"
-  ): Promise<YearlyCategoryStats> => {
-    const res = await api.get(
-      `/category-breakdown/top-yearly-categories`,
-      { params: { targetCurrency, type } }
-    );
-    return res.data;
   },
 
   getTopMonthlyCategories: async (

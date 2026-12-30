@@ -35,9 +35,12 @@ describe('POST /api/categories', () => {
 
     const res = await request(app)
       .post('/api/categories')
-      .send({ name: 'Food', type: 'expense', icon: 'f' });
+      .send({ name: 'Food', type: 'expense', icon: 'f', favorite: true });
 
     expect(res.statusCode).toBe(201);
+    expect(mockedCategoryRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Food', type: 'expense', icon: 'f', favorite: true })
+    );
     expect(res.body.message).toBe('Category created successfully');
     expect(res.body.category).toMatchObject({ name: 'Food', type: 'expense' });
   });
