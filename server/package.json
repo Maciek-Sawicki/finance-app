@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "db:up": "docker compose -f ../docker-compose.dev.yml up -d --wait",
-    "seed:dev": "tsx scripts/seedDev.ts"
+    "seed:dev": "tsx scripts/seedDev.ts",
+    "seed:mock": "tsx scripts/seedMock.ts"
   },
   "keywords": [],
   "author": "",

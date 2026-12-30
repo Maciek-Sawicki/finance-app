@@ -166,7 +166,7 @@ export const count = (userId: Id, filter: mongoose.QueryFilter<TransactionAttrs>
   Transaction.countDocuments({ userId, ...filter });
 
 export const findRecent = (userId: Id, limit: number) =>
-  Transaction.find({ userId }).sort({ date: -1 }).limit(limit).populate("categoryId accountId");
+  Transaction.find({ userId }).sort({ date: -1, createdAt: -1 }).limit(limit).populate("categoryId accountId");
 
 export const findByImport = (userId: Id, importId: Id) =>
   Transaction.find({ userId, importId }).sort({ date: -1 });

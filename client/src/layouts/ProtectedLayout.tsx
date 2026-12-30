@@ -6,8 +6,6 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/s
 import { AccountsProvider } from "@/contexts/AccountsContext";
 import { RecurringTransactionsProvider } from "@/contexts/RecurringTransactionsContext";
 import { CategoriesProvider } from "@/contexts/CategoriesContext";
-import { Button } from "@/components/ui/button";
-import { PanelLeftOpen } from "lucide-react";
 
 export const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return (
@@ -15,22 +13,13 @@ export const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ child
       <AccountsProvider>
         <CategoriesProvider>
         <RecurringTransactionsProvider>
-          <div className="flex flex-1 h-screen overflow-hidden relative">
+          <div className="flex flex-1 h-svh overflow-hidden relative">
             <AppSidebar />
             <SidebarInset className="flex flex-col flex-1 relative">
-              <div className="absolute top-1 left-1 z-50">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  asChild
-                  className="shadow-md bg-background/80 backdrop-blur-sm hover:bg-background"
-                >
-                  <SidebarTrigger>
-                    <PanelLeftOpen className="h-5 w-5" />
-                  </SidebarTrigger>
-                </Button>
+              <div className="flex h-12 shrink-0 items-center px-3">
+                <SidebarTrigger className="size-9" />
               </div>
-              <main className="flex-1 overflow-y-auto p-4">
+              <main className="min-h-0 flex-1 overflow-y-auto p-4 pt-0">
                 {children}
               </main>
             </SidebarInset>

@@ -1,28 +1,144 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:is(.dark *));
+
+/* inline: utilities read the variables where they are used, so a nested .dark
+   (the dashboard hero) switches its colours too. */
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --animate-ticker: ticker 30s linear infinite;
+  --animate-shimmer: shimmer 1.4s infinite;
+
+  --color-positive: hsl(var(--positive));
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  @keyframes shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes ticker {
+    0% {
+      transform: translateX(0);
+    }
+    100% {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* Brand gradient. The in-between stops ease each colour into the next, so no
+   lines show where they meet. */
+@utility bg-brand-gradient {
+  background-image: radial-gradient(
+    circle farthest-corner at -30% -160% in oklab,
+    #07080f 60%,
+    color-mix(in oklab, #1f4bff 16%, #07080f) 63.2%,
+    color-mix(in oklab, #1f4bff 50%, #07080f) 66.5%,
+    color-mix(in oklab, #1f4bff 84%, #07080f) 69.8%,
+    #1f4bff 73%,
+    color-mix(in oklab, #fff0dc 16%, #1f4bff) 75.5%,
+    color-mix(in oklab, #fff0dc 50%, #1f4bff) 78.0%,
+    color-mix(in oklab, #fff0dc 84%, #1f4bff) 80.5%,
+    #fff0dc 83%,
+    color-mix(in oklab, #ff8f2b 16%, #fff0dc) 85.2%,
+    color-mix(in oklab, #ff8f2b 50%, #fff0dc) 87.5%,
+    color-mix(in oklab, #ff8f2b 84%, #fff0dc) 89.8%,
+    #ff8f2b 92%,
+    color-mix(in oklab, #ff5c7a 16%, #ff8f2b) 94.0%,
+    color-mix(in oklab, #ff5c7a 50%, #ff8f2b) 96.0%,
+    color-mix(in oklab, #ff5c7a 84%, #ff8f2b) 98.0%,
+    #ff5c7a 100%
+  );
+}
+
+@utility force-last-row-border {
+  & tbody tr:last-child > td {
+    @apply border-b border-l-primary border-border;
+  }
+}
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    --background: 228.0 38.5% 97.5%;
+    --foreground: 225.9 43.6% 7.6%;
+    --card: 0.0 0.0% 100.0%;
+    --card-foreground: 225.9 43.6% 7.6%;
+    --popover: 0.0 0.0% 100.0%;
+    --popover-foreground: 225.9 43.6% 7.6%;
+    --primary: 228.2 100.0% 56.1%;
+    --primary-foreground: 0.0 0.0% 100.0%;
+    --secondary: 222.0 41.7% 95.3%;
+    --secondary-foreground: 225.9 43.6% 7.6%;
+    --muted: 222.0 41.7% 95.3%;
+    --muted-foreground: 222.2 13.0% 40.6%;
+    --accent: 227.0 100.0% 95.5%;
+    --accent-foreground: 225.9 43.6% 7.6%;
+    --destructive: 353.7 70.0% 45.7%;
+    --destructive-foreground: 0.0 0.0% 100.0%;
+    --border: 225.0 26.1% 91.0%;
+    --input: 223.3 25.7% 86.3%;
+    --ring: 228.2 100.0% 56.1%;
     --radius: 0.65rem;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
@@ -35,31 +151,42 @@
     --chart-9: 30 80% 55%;
     --chart-10: 280 65% 60%;
     --chart-other: 0 0% 50%;
-    --progress-bar-low: 120 100% 40%;
+    --progress-bar-low: 228.2 100.0% 56.1%;
     --progress-bar-medium: 48 100% 50%;
-    --progress-bar-high: 0 100% 60%;
+    --progress-bar-high: 353.7 70.0% 45.7%;
+    --positive: 152.1 84.8% 25.9%;
+    --chart-income: 228.2 100.0% 56.1%;
+    --chart-expense: 30.6 86.7% 47.1%;
+    --sidebar-background: 222.0 41.7% 95.3%;
+    --sidebar-foreground: 225.9 43.6% 7.6%;
+    --sidebar-primary: 228.2 100.0% 56.1%;
+    --sidebar-primary-foreground: 0.0 0.0% 100.0%;
+    --sidebar-accent: 226.9 100.0% 93.7%;
+    --sidebar-accent-foreground: 228.2 100.0% 56.1%;
+    --sidebar-border: 225.0 26.1% 91.0%;
+    --sidebar-ring: 228.2 100.0% 56.1%;
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    --background: 232.5 36.4% 4.3%;
+    --foreground: 225.0 44.4% 96.5%;
+    --card: 227.1 30.4% 9.0%;
+    --card-foreground: 225.0 44.4% 96.5%;
+    --popover: 226.7 31.0% 11.4%;
+    --popover-foreground: 225.0 44.4% 96.5%;
+    --primary: 228.0 100.0% 71.6%;
+    --primary-foreground: 232.5 36.4% 4.3%;
+    --secondary: 225.0 27.8% 14.1%;
+    --secondary-foreground: 225.0 44.4% 96.5%;
+    --muted: 225.0 27.8% 14.1%;
+    --muted-foreground: 223.4 16.4% 65.3%;
+    --accent: 228.0 37.6% 18.2%;
+    --accent-foreground: 225.0 44.4% 96.5%;
+    --destructive: 0.0 100.0% 75.1%;
+    --destructive-foreground: 232.5 36.4% 4.3%;
+    --border: 226.4 23.9% 18.0%;
+    --input: 224.4 22.7% 23.3%;
+    --ring: 228.0 100.0% 71.6%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -71,9 +198,20 @@
     --chart-9: 43 74% 66%;
     --chart-10: 27 87% 67%;
     --chart-other: 0 0% 50%;
-    --progress-bar-low: 120 100% 40%;
+    --progress-bar-low: 228.0 100.0% 71.6%;
     --progress-bar-medium: 48 100% 50%;
-    --progress-bar-high: 0 100% 60%;
+    --progress-bar-high: 0.0 100.0% 75.1%;
+    --positive: 150.0 69.2% 58.0%;
+    --chart-income: 228.0 100.0% 71.6%;
+    --chart-expense: 28.4 75.0% 48.6%;
+    --sidebar-background: 229.1 33.3% 6.5%;
+    --sidebar-foreground: 225.0 44.4% 96.5%;
+    --sidebar-primary: 228.0 100.0% 71.6%;
+    --sidebar-primary-foreground: 232.5 36.4% 4.3%;
+    --sidebar-accent: 228.0 37.6% 18.2%;
+    --sidebar-accent-foreground: 228.1 100.0% 83.1%;
+    --sidebar-border: 226.4 23.9% 18.0%;
+    --sidebar-ring: 228.0 100.0% 71.6%;
   }
 }
 
@@ -84,12 +222,6 @@
   }
   body {
     @apply bg-background text-foreground;
-  }
-}
-
-@layer components {
-  .force-last-row-border tbody tr:last-child > td {
-    @apply border-b border-l-primary border-border;
   }
 }
 

@@ -62,6 +62,15 @@ npm run seed:dev   # creates dev@cashora.local / devpassword, fetches exchange r
 
 `seed:dev` is safe to run again: it skips the user if it exists and only fetches rates when there are none.
 
+Optionally fill that user with 13 months of mock data (accounts, transactions, transfers, budgets, recurring rules):
+
+```bash
+npm run seed:mock              # refuses if the user already has transactions
+npm run seed:mock -- --reset   # deletes that user's data first, then seeds again
+```
+
+It also sets the user's default currency to PLN. Dates are relative to today, so reseed when the data gets old.
+
 ### 4. Run the app
 
 From the repository root, both at once:

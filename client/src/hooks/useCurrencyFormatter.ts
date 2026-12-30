@@ -14,5 +14,9 @@ export function useCurrencyFormatter() {
       maximumFractionDigits: 2,
     }).format(value);
 
-  return { formatNumber, locale };
+  // With the currency's own number of decimals (JPY 0, KWD 3).
+  const formatMoney = (value: number, currency: string) =>
+    new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
+
+  return { formatNumber, formatMoney, locale };
 }

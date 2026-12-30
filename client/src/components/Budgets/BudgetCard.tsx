@@ -18,7 +18,7 @@ export const BudgetCard = ({ budget, currency, locale }: Props) => {
   const isOver = spent > converted;
 
   return (
-    <Card className="p-4 shadow-sm border rounded-xl">
+    <Card className="p-4 shadow-xs border rounded-xl">
       <CardHeader className="pb-3">
         <div className="flex items-center gap-2">
           {budget.categoryId?.icon && <span>{budget.categoryId.icon}</span>}

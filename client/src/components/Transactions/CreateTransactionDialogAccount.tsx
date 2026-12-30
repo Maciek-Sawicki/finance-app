@@ -181,7 +181,7 @@ export const CreateTransactionDialogAccount = ({
                   <PopoverTrigger asChild>
                     <Button
                       variant="outline"
-                      className="w-full justify-between font-normal rounded"
+                      className="w-full justify-between font-normal rounded-sm"
                     >
                       {form.date
                         ? parseLocalDate(form.date).toLocaleDateString()

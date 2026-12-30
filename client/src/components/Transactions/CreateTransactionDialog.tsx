@@ -28,6 +28,8 @@ import {
   Calendar
 } from "@/components/ui/calendar";
 import { ChevronDownIcon } from "lucide-react"
+import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { Account, Category } from "@/lib/types";
@@ -53,6 +55,7 @@ export const CreateTransactionDialog = ({
   const [tab, setTab] = useState<"income" | "expense" | "transfer">("income");
 
   const [openDate, setOpenDate] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState<any>({
     accountId: "",
@@ -142,7 +145,16 @@ export const CreateTransactionDialog = ({
       };
     }
 
-    await onSave(payload);
+    setSaving(true);
+    try {
+      await onSave(payload);
+    } catch (err) {
+      console.error("Error saving transaction:", err);
+      toast.error("Could not save the transaction. Try again.");
+      return; // keep the dialog open with what was typed
+    } finally {
+      setSaving(false);
+    }
     onClose();
 
     setForm({
@@ -256,7 +268,7 @@ export const CreateTransactionDialog = ({
                       <PopoverTrigger asChild>
                         <Button
                           variant="outline"
-                          className="w-full justify-between font-normal rounded"
+                          className="w-full justify-between font-normal rounded-sm"
                         >
                           {form.date ? parseLocalDate(form.date).toLocaleDateString() : "Select date"}
                           <ChevronDownIcon />
@@ -345,7 +357,7 @@ export const CreateTransactionDialog = ({
                       <PopoverTrigger asChild>
                         <Button
                           variant="outline"
-                          className="w-full justify-between font-normal rounded"
+                          className="w-full justify-between font-normal rounded-sm"
                         >
                           {form.date ? parseLocalDate(form.date).toLocaleDateString() : "Select date"}
                           <ChevronDownIcon />
@@ -389,9 +401,10 @@ export const CreateTransactionDialog = ({
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={!isValid()}
+            disabled={!isValid() || saving}
             className="bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))]"
           >
+            {saving && <Spinner />}
             Create
           </Button>
         </DialogFooter>

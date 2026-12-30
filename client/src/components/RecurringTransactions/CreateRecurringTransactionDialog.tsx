@@ -131,7 +131,7 @@ export const CreateRecurringTransactionDialog: React.FC<Props> = ({ open, onClos
             <Label>Start Date</Label>
             <Popover open={openDate} onOpenChange={setOpenDate}>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="w-full justify-between font-normal rounded">
+                <Button variant="outline" className="w-full justify-between font-normal rounded-sm">
                   {form.nextDueDate
                     ? parseLocalDate(form.nextDueDate).toLocaleDateString()
                     : "Select date"}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import type { Account } from "@/lib/types";
 import { accountTypes, accountIcons, currencies } from "@/lib/constants";
+import { Spinner } from "@/components/ui/spinner";
 
 type CreateAccountDialogProps = {
   open: boolean;
@@ -40,11 +42,13 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
     balanceStr: "",
   });
 
+  const [saving, setSaving] = useState(false);
+
   const isFormValid =
     !!form.name &&
     !!form.type &&
     !!form.icon &&
-    /^[0-9]*\.?[0-9]*$/.test(form.balanceStr ?? "0");
+    !isNaN(Number(form.balanceStr || "0"));
 
   const handleChange = (field: keyof Account | "balanceStr", value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -68,7 +72,16 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
       isDefault: form.isDefault ?? false,
     };
 
-    await onSave(dataToSave);
+    setSaving(true);
+    try {
+      await onSave(dataToSave);
+    } catch (err) {
+      console.error("Error creating account:", err);
+      toast.error("Could not create the account. Try again.");
+      return; // keep the dialog open with what was typed
+    } finally {
+      setSaving(false);
+    }
     onClose();
 
     setForm({
@@ -161,11 +174,14 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
               placeholder="0.00"
               onChange={(e) => {
                 const value = e.target.value;
-                if (value === "" || /^[0-9]*\.?[0-9]*$/.test(value)) {
+                if (value === "" || /^-?[0-9]*\.?[0-9]*$/.test(value)) {
                   handleChange("balanceStr", value);
                 }
               }}
             />
+            <p className="mt-1 text-sm text-muted-foreground">
+              Use a minus for money you owe, like a credit card or a loan.
+            </p>
           </div>
         </div>
 
@@ -173,7 +189,8 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={!isFormValid}>
+          <Button onClick={handleSubmit} disabled={!isFormValid || saving}>
+            {saving && <Spinner />}
             Create
           </Button>
         </DialogFooter>
