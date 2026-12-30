@@ -73,6 +73,8 @@ DOCKER_MONGO_URI="mongodb+srv://user:password@cluster.example.mongodb.net/cashor
   docker compose up -d --build
 ```
 
+Instead of prefixing every command, you can put the line in a `.env` file in the repository root (gitignored, read automatically by docker compose), e.g. `DOCKER_MONGO_URI=mongodb://mongo:27018/cashora?directConnection=true`. Then `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` is enough.
+
 `directConnection=true` is needed for the dev MongoDB because its replica set advertises itself as `localhost:27018`, which inside the server container would be the container itself. Stop the stack with `docker compose -f docker-compose.yml -f docker-compose.dev.yml down` (add `-v` only if you also want to delete the dev database volume).
 
 ## Project Structure
