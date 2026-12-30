@@ -261,9 +261,11 @@ export interface ImportPreview {
   mapping: ImportMapping;
   rowCount: number;
   newCount: number;
+  /** New rows given a category from the user's earlier transactions. */
+  categorizedCount: number;
   duplicateCount: number;
   errorCount: number;
   errors: { rowNumber: number; message: string }[];
   /** The first rows that could be read. */
-  rows: (Pick<ImportTransaction, "date" | "amount" | "type" | "description"> & { rowNumber: number; duplicate: boolean })[];
+  rows: (Pick<ImportTransaction, "date" | "amount" | "type" | "description" | "categoryId"> & { rowNumber: number; duplicate: boolean })[];
 }

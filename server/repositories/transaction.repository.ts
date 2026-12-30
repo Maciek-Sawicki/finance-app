@@ -176,6 +176,15 @@ export const findByImport = (userId: Id, importId: Id) =>
 export const findForDuplicateCheck = (userId: Id, accountId: Id, from: Date, to: Date) =>
   Transaction.find({ userId, accountId, date: { $gte: from, $lt: to } }).select("date type amount").lean();
 
+// What category suggestions learn from, newest first. Transfers are left out:
+// their category is the app's own.
+export const findCategorized = (userId: Id, limit: number) =>
+  Transaction.find({ userId, transferId: null, categoryId: { $ne: null }, description: { $nin: [null, ""] } })
+    .sort({ date: -1 })
+    .limit(limit)
+    .select("type description categoryId")
+    .lean();
+
 export const deleteByImport = (userId: Id, importId: Id) =>
   Transaction.updateMany({ userId, importId }, softDeleteUpdate());
 

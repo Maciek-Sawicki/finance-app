@@ -24,6 +24,7 @@ const createFakeTransactionRepository = (): TransactionRepository =>
   ({
     createMany: jest.fn(),
     findForDuplicateCheck: jest.fn().mockResolvedValue([]),
+    findCategorized: jest.fn().mockResolvedValue([]),
     findByImport: jest.fn(),
     updateById: jest.fn(),
     bulkUpdateCategories: jest.fn(),
@@ -44,7 +45,10 @@ const createFakeAccountRepository = (): AccountRepository =>
   ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1' }) } as unknown as AccountRepository);
 
 const createFakeCategoryRepository = (): CategoryRepository =>
-  ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1' }) } as unknown as CategoryRepository);
+  ({
+    findById: jest.fn().mockResolvedValue({ _id: 'cat1' }),
+    findByUser: jest.fn().mockResolvedValue([{ _id: 'cat1', type: 'expense' }]),
+  } as unknown as CategoryRepository);
 
 const createService = (
   importRepo: ImportRepository,
@@ -151,6 +155,22 @@ describe('import.service', () => {
         rows: [{ rowNumber: 1, date: new Date('2026-03-25'), amount: 12.5, type: 'expense', description: 'Coffee', duplicate: false }],
       });
       expect(importRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('gives new rows the category similar transactions have, unless it no longer exists', async () => {
+      const transactionRepository = createFakeTransactionRepository();
+      transactionRepository.findCategorized.mockResolvedValue([
+        { type: 'expense', description: 'Coffee 12', categoryId: 'cat1' },
+        { type: 'expense', description: 'Cinema', categoryId: 'deleted' },
+      ] as unknown as Awaited<ReturnType<typeof transactionRepository.findCategorized>>);
+      const service = createService(createFakeImportRepository(), transactionRepository);
+      const file = fakeFile(Buffer.from('date,amount,description\n2026-01-01,-1,COFFEE 13\n2026-01-01,-2,Cinema'), 'a.csv');
+
+      expect(await service.preview('user1', { accountId: 'acc1', file })).toMatchObject({
+        categorizedCount: 1, rows: [{ categoryId: 'cat1' }, { categoryId: null }],
+      });
+      await service.create('user1', { accountId: 'acc1', file });
+      expect(transactionRepository.createMany.mock.calls[0]![0].map((t) => t.categoryId)).toEqual(['cat1', null]);
     });
 
     it.each([

@@ -49,7 +49,7 @@ Rows with a missing/invalid date or amount are skipped and recorded in `importEr
 
 Known limit: two imports into the same account running at the same moment can both miss each other's rows and import them twice, because each checks for duplicates before either has written. That needs a double upload within the same second or two. Delete the second import (`DELETE /:id`) to undo it.
 
-Imported transactions are `settled: true` (bank statement rows are already booked, so they count toward the account balance) and have `categoryId: null` until categorized.
+Imported transactions are `settled: true` (bank statement rows are already booked, so they count toward the account balance) and get a category from the user's own history where it is clear (`services/categorySuggester.ts`), otherwise `categoryId: null`. The same description (numbers ignored) takes the category most of its latest 5 transactions have; failing that, the first word that isn't bank filler ("zakup", "blik", "card"…) or spread across categories decides, if it was seen at least 3 times. Income and expenses are kept apart, and only the latest 5000 categorized transactions count.
 
 **Response `201`**: `{ message, import: { _id, fileName, status, rowCount, importedCount, skippedCount, duplicateCount, duplicateRows, importErrors } }`
 
@@ -59,7 +59,7 @@ Imported transactions are `settled: true` (bank statement rows are already booke
 
 Same form fields and errors as `POST /`, but writes nothing: shows what importing the file would add. A file whose columns aren't recognized is not an error here, so the caller can choose them.
 
-**Response `200`**: `{ columns: [{ name, sample }], mapping, rowCount, newCount, duplicateCount, errorCount, errors, rows: [{ rowNumber, date, amount, type, description, duplicate }] }`. `mapping` is the one used, ready to change and send back. `errors` and `rows` hold the first 100.
+**Response `200`**: `{ columns: [{ name, sample }], mapping, rowCount, newCount, categorizedCount, duplicateCount, errorCount, errors, rows: [{ rowNumber, date, amount, type, description, categoryId, duplicate }] }`. `mapping` is the one used, ready to change and send back. `errors` and `rows` hold the first 100.
 
 ---
 

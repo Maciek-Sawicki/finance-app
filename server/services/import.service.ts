@@ -11,6 +11,7 @@ import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
 import { decodeCsv, isComplete, parseCsv, type ColumnMapping, type ParsedTransaction } from "./importParser.js";
+import { createSuggester } from "./categorySuggester.js";
 import { toMills } from "../libs/utils/money.js";
 import { DAY_MS } from "../libs/utils/dates.js";
 
@@ -53,6 +54,7 @@ const assertTextFile = (buffer: Buffer) => {
 };
 
 const PREVIEW_ROWS = 100;
+const HISTORY_LIMIT = 5000; // transactions the category suggestions learn from
 
 const duplicateKey = (t: { date: Date; type: string; amount: number }) =>
   `${new Date(t.date).toISOString().slice(0, 10)}|${t.type}|${toMills(t.amount)}`;
@@ -103,6 +105,21 @@ export const createImportService = (
     return { fresh, duplicateRows };
   };
 
+  const withCategories = async (userId: Id, transactions: ParsedTransaction[]) => {
+    if (transactions.length === 0) return [];
+    const [categories, history] = await Promise.all([
+      categoryRepository.findByUser(userId),
+      transactionRepository.findCategorized(userId, HISTORY_LIMIT),
+    ]);
+    const typeOf = new Map(categories.map((c) => [String(c._id), c.type]));
+    const suggest = createSuggester(
+      history
+        .map((t) => ({ type: t.type, description: t.description ?? "", categoryId: String(t.categoryId) }))
+        .filter((t) => typeOf.get(t.categoryId) === t.type) // skips categories deleted or retyped since
+    );
+    return transactions.map((t) => ({ ...t, categoryId: suggest(t) }));
+  };
+
   // Everything short of writing: what the file holds and what is new in it.
   const read = async (userId: Id, { accountId, file, mapping }: CreateImportInput) => {
     if (!accountId) throw domainError("Missing accountId", 400);
@@ -113,22 +130,24 @@ export const createImportService = (
 
     assertTextFile(file.buffer);
     const parsed = parseCsv(decodeCsv(file.buffer), account.currency, readMapping(mapping));
-    return { accountId, file, ...parsed, ...(await splitOffDuplicates(userId, accountId, parsed.transactions)) };
+    const { fresh, duplicateRows } = await splitOffDuplicates(userId, accountId, parsed.transactions);
+    return { accountId, file, ...parsed, fresh: await withCategories(userId, fresh), duplicateRows };
   };
 
   // Shows what `create` would import from the same input, writing nothing.
   const preview = async (userId: Id, input: CreateImportInput) => {
     const { columns, mapping, rowCount, transactions, errors, fresh, duplicateRows } = await read(userId, input);
-    const duplicates = new Set(duplicateRows);
+    const freshByRow = new Map(fresh.map((t) => [t.rowNumber, t]));
     return {
       columns,
       mapping,
       rowCount,
       newCount: fresh.length,
+      categorizedCount: fresh.filter((t) => t.categoryId).length,
       duplicateCount: duplicateRows.length,
       errorCount: errors.length,
       errors: errors.slice(0, PREVIEW_ROWS),
-      rows: transactions.slice(0, PREVIEW_ROWS).map(({ categoryId: _categoryId, ...t }) => ({ ...t, duplicate: duplicates.has(t.rowNumber) })),
+      rows: transactions.slice(0, PREVIEW_ROWS).map((t) => ({ ...(freshByRow.get(t.rowNumber) ?? t), duplicate: !freshByRow.has(t.rowNumber) })),
     };
   };
 

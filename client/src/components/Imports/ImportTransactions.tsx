@@ -13,6 +13,10 @@ import { ImportService } from "@/services/imports";
 
 const PAGE = 50;
 
+/** The description without the numbers, which differ on every payment. */
+const similarityKey = (tx: ImportTransaction) =>
+  `${tx.type}|${(tx.description?.toLowerCase().match(/\p{L}{3,}/gu) ?? []).join(" ")}`;
+
 /** The transactions of one import, each with a category to pick. */
 export function ImportTransactions({ importId, currency }: { importId: string; currency?: string }) {
   const { categories } = useCategories();
@@ -34,14 +38,29 @@ export function ImportTransactions({ importId, currency }: { importId: string; c
     load();
   }, [load]);
 
-  const setCategory = async (id: string, categoryId: string) => {
+  const setCategory = async (ids: string[], categoryId: string) => {
     try {
-      await ImportService.updateTransactionCategory(id, categoryId);
-      setTransactions((previous) => previous?.map((t) => (t._id === id ? { ...t, categoryId } : t)));
+      await ImportService.updateCategories(importId, ids, categoryId);
+      setTransactions((previous) => previous?.map((t) => (ids.includes(t._id) ? { ...t, categoryId } : t)));
+      return true;
     } catch (err) {
       console.error("Error setting category:", err);
       toast.error("Could not save the category. Try again.");
+      return false;
     }
+  };
+
+  const pickCategory = async (tx: ImportTransaction, categoryId: string) => {
+    if (!(await setCategory([tx._id], categoryId))) return;
+    const key = similarityKey(tx);
+    const similar = (transactions ?? []).filter((t) => t._id !== tx._id && !t.categoryId && similarityKey(t) === key);
+    if (similar.length === 0 || key.endsWith("|")) return;
+    const name = categories.find((c) => c._id === categoryId)?.name;
+    toast(`${similar.length} more like this without a category`, {
+      id: "import-similar",
+      duration: 10000,
+      action: { label: `Set to ${name}`, onClick: () => setCategory(similar.map((t) => t._id), categoryId) },
+    });
   };
 
   if (transactions === undefined) return <TransactionRowsSkeleton rows={3} />;
@@ -63,7 +82,7 @@ export function ImportTransactions({ importId, currency }: { importId: string; c
               {tx.type === "income" ? "+" : "−"}{currency ? formatMoney(tx.amount, currency) : formatNumber(tx.amount)}
             </span>
             <div className="col-span-2 @lg:col-span-1">
-              <Select value={tx.categoryId ?? ""} onValueChange={(categoryId) => setCategory(tx._id, categoryId)}>
+              <Select value={tx.categoryId ?? ""} onValueChange={(categoryId) => pickCategory(tx, categoryId)}>
                 <SelectTrigger aria-label={`Category of ${tx.description || "transaction"}`}><SelectValue placeholder="Uncategorized" /></SelectTrigger>
                 <SelectContent>
                   {categories

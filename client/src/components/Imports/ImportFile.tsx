@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { useAccounts } from "@/contexts/AccountsContext";
+import { useCategories } from "@/contexts/CategoriesContext";
 import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import { parseLocalDate } from "@/lib/date";
 import type { ImportMapping, ImportPreview, ImportRecord } from "@/lib/types";
@@ -24,6 +25,7 @@ const messageOf = (err: unknown, fallback: string): string =>
 /** Pick an account and a file, check what was read from it, then import. */
 export function ImportFile({ onImported }: { onImported: (record: ImportRecord) => void }) {
   const { accounts } = useAccounts();
+  const { categories } = useCategories();
   const { formatMoney, locale } = useCurrencyFormatter();
   const [pickedAccount, setPickedAccount] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -138,6 +140,7 @@ export function ImportFile({ onImported }: { onImported: (record: ImportRecord) 
               {complete ? (
                 <>
                   <span className="font-semibold">{preview.newCount} new</span>
+                  {preview.categorizedCount > 0 && ` · ${preview.categorizedCount} categorized for you`}
                   {preview.duplicateCount > 0 && ` · ${preview.duplicateCount} already on the account`}
                   {preview.errorCount > 0 && <span className="text-destructive"> · {preview.errorCount} can't be read</span>}
                 </>
@@ -173,20 +176,24 @@ export function ImportFile({ onImported }: { onImported: (record: ImportRecord) 
           {preview.rows.length > 0 && account && (
             <div tabIndex={0} role="region" aria-label="Preview" className="max-h-80 overflow-y-auto rounded-lg border px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ul className="divide-y">
-                {preview.rows.map((row) => (
-                  <li key={row.rowNumber} className={cn("flex items-center gap-3 py-2 text-sm", row.duplicate && "text-muted-foreground")}>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{row.description || "No description"}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {parseLocalDate(row.date).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
-                        {row.duplicate && " · Already on the account"}
-                      </p>
-                    </div>
-                    <span className={cn("font-semibold whitespace-nowrap tabular-nums", row.type === "income" && !row.duplicate && "text-positive")}>
-                      {row.type === "income" ? "+" : "−"}{formatMoney(row.amount, account.currency)}
-                    </span>
-                  </li>
-                ))}
+                {preview.rows.map((row) => {
+                  const category = categories.find((c) => c._id === row.categoryId);
+                  return (
+                    <li key={row.rowNumber} className={cn("flex items-center gap-3 py-2 text-sm", row.duplicate && "text-muted-foreground")}>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{row.description || "No description"}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {parseLocalDate(row.date).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
+                          {row.duplicate && " · Already on the account"}
+                          {category && ` · ${category.icon ?? ""} ${category.name}`}
+                        </p>
+                      </div>
+                      <span className={cn("font-semibold whitespace-nowrap tabular-nums", row.type === "income" && !row.duplicate && "text-positive")}>
+                        {row.type === "income" ? "+" : "−"}{formatMoney(row.amount, account.currency)}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
               {preview.newCount + preview.duplicateCount > preview.rows.length && (
                 <p className="border-t py-2 text-center text-xs text-muted-foreground">

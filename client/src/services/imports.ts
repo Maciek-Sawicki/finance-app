@@ -31,15 +31,10 @@ export const ImportService = {
     return res.data;
   },
 
-  updateTransactionCategory: async (
-    transactionId: string,
-    categoryId: string
-  ) => {
-    const res = await api.patch(
-      `/imports/transactions/${transactionId}/category`,
-      { categoryId }
-    );
-    return res.data;
+  updateCategories: async (importId: string, transactionIds: string[], categoryId: string) => {
+    await api.patch(`/imports/${importId}/categories`, {
+      updates: transactionIds.map((transactionId) => ({ transactionId, categoryId })),
+    });
   },
 
   deleteImport: async (importId: string) => {
