@@ -10,7 +10,9 @@ services:
       NODE_ENV: production
       DEV_AUTO_LOGIN_EMAIL: ""
       # localhost inside the container is the container itself - point this at
-      # a database it can reach (Atlas, or the dev Mongo via host.docker.internal).
+      # a database it can reach: Atlas (mongodb+srv://...), or the dev Mongo by
+      # adding -f docker-compose.dev.yml and using
+      # mongodb://mongo:27018/cashora?directConnection=true (see README).
       MONGO_URI: ${DOCKER_MONGO_URI:?set DOCKER_MONGO_URI to a MongoDB URI reachable from the container}
     restart: unless-stopped
 

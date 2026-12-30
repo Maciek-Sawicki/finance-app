@@ -59,11 +59,21 @@ Tests (`cd server && npm test`) need no database: integration tests start their 
 
 ### Docker
 
-App available at `http://localhost`. The server container runs with `NODE_ENV=production` (so no dev auto-login) and reads its database from `DOCKER_MONGO_URI`, because `localhost` in `server/.env` would point at the container itself:
+The full stack: nginx serving the built client on `https://localhost` (port 80 redirects to 443) and proxying `/api` to the server container. It needs the self-signed certificate in `server/certs/` (`server.key`, `server.cert`), the same one the dev server uses, and reads `JWT_SECRET` from `server/.env`. The server container always runs with `NODE_ENV=production`, so dev auto-login is off and the session cookie is `Secure`.
+
+The database comes from `DOCKER_MONGO_URI`, because `localhost` in `server/.env` would point at the container itself:
 
 ```bash
-DOCKER_MONGO_URI="mongodb+srv://..." docker compose up --build
+# With the local dev MongoDB (same data as npm run dev), in one compose network:
+DOCKER_MONGO_URI="mongodb://mongo:27018/cashora?directConnection=true" \
+  docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+
+# With MongoDB Atlas (or any other replica set reachable from the container):
+DOCKER_MONGO_URI="mongodb+srv://user:password@cluster.example.mongodb.net/cashora" \
+  docker compose up -d --build
 ```
+
+`directConnection=true` is needed for the dev MongoDB because its replica set advertises itself as `localhost:27018`, which inside the server container would be the container itself. Stop the stack with `docker compose -f docker-compose.yml -f docker-compose.dev.yml down` (add `-v` only if you also want to delete the dev database volume).
 
 ## Project Structure
 
