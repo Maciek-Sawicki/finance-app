@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import type { Loadable } from "@/components/Dashboard/DashboardCard";
+import { useOnTransactionAdded } from "@/hooks/useOnTransactionAdded";
 import type { Account } from "@/lib/types";
 import { AccountsService } from "@/services/accounts";
 
@@ -28,6 +29,7 @@ export function useConvertedAccounts(currency: string, skip: boolean) {
   useEffect(() => {
     if (!skip) load();
   }, [load, skip]);
+  useOnTransactionAdded(load);
 
   return { accounts, load };
 }

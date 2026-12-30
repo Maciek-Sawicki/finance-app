@@ -24,7 +24,7 @@ export default function Categories() {
     <div className="mx-auto w-full max-w-4xl space-y-4 md:px-6 md:pb-6" aria-busy={loadable === undefined}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">Manage categories</h1>
-        <Button onClick={() => setCreateOpen(true)}>
+        <Button variant="outline" onClick={() => setCreateOpen(true)}>
           <Plus /> Add category
         </Button>
       </div>

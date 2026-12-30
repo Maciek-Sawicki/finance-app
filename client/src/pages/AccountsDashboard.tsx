@@ -40,7 +40,7 @@ export default function AccountsDashboard() {
           <Button variant="outline" asChild>
             <Link to="/accounts/all">Manage</Link>
           </Button>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button variant="outline" onClick={() => setCreateOpen(true)}>
             <Plus /> Add account
           </Button>
         </div>

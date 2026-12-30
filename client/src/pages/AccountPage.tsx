@@ -2,23 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { Plus } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AccountActions } from "@/components/Accounts/AccountActions";
 import { LoadError, type Loadable } from "@/components/Dashboard/DashboardCard";
 import { MoneyFlow } from "@/components/MoneyFlow";
-import { CreateTransactionDialog } from "@/components/Transactions/CreateTransactionDialog";
 import { TransactionList } from "@/components/Transactions/TransactionList";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAccounts } from "@/contexts/AccountsContext";
-import { useCategories } from "@/contexts/CategoriesContext";
 import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
-import type { Account, Transaction } from "@/lib/types";
+import { useOnTransactionAdded } from "@/hooks/useOnTransactionAdded";
+import type { Account } from "@/lib/types";
 import { AccountsService } from "@/services/accounts";
-import { TransactionsService } from "@/services/transactions";
 
 export default function AccountPage() {
   const { id = "" } = useParams<{ id: string }>();
@@ -28,13 +24,10 @@ export default function AccountPage() {
 
 function AccountView({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { accounts } = useAccounts();
-  const { categories } = useCategories();
   const { formatMoney } = useCurrencyFormatter();
   const [account, setAccount] = useState<Loadable<Account>>();
   const [notFound, setNotFound] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
-  const [createOpen, setCreateOpen] = useState(false);
 
   const latest = useRef(0);
   const load = useCallback(async () => {
@@ -59,13 +52,7 @@ function AccountView({ id }: { id: string }) {
     load();
     setRefreshSignal((signal) => signal + 1);
   };
-
-  const handleSave = async (data: Partial<Transaction>) => {
-    if (data.type === "transfer") await TransactionsService.createTransfer(data);
-    else await TransactionsService.create(data);
-    toast.success(data.type === "transfer" ? "Transfer added" : "Transaction added");
-    refresh();
-  };
+  useOnTransactionAdded(refresh);
 
   if (notFound)
     return (
@@ -109,35 +96,21 @@ function AccountView({ id }: { id: string }) {
               </div>
               <AccountActions account={account} onChanged={refresh} onDeleted={() => navigate("/accounts", { replace: true })} />
             </div>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="min-w-0 tabular-nums">
-                <p className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                  <MoneyFlow value={account.balance} currency={account.currency} />
+            <div className="min-w-0 tabular-nums">
+              <p className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                <MoneyFlow value={account.balance} currency={account.currency} />
+              </p>
+              {account.balanceAfterRP !== account.balance && (
+                <p className="text-sm text-muted-foreground">
+                  {formatMoney(account.balanceAfterRP, account.currency)} after pending
                 </p>
-                {account.balanceAfterRP !== account.balance && (
-                  <p className="text-sm text-muted-foreground">
-                    {formatMoney(account.balanceAfterRP, account.currency)} after pending
-                  </p>
-                )}
-              </div>
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus /> Add transaction
-              </Button>
+              )}
             </div>
           </div>
         )}
       </Card>
 
       <TransactionList accountId={id} refreshSignal={refreshSignal} onChanged={refresh} />
-
-      <CreateTransactionDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        accounts={accounts}
-        categories={categories}
-        defaultAccountId={id}
-        onSave={handleSave}
-      />
     </div>
   );
 }

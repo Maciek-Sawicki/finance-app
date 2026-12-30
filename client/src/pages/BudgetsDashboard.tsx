@@ -22,7 +22,7 @@ export default function BudgetsDashboardPage() {
           <Button variant="outline" asChild>
             <Link to="/budgets/all">History</Link>
           </Button>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button variant="outline" onClick={() => setCreateOpen(true)}>
             <Plus /> Add budget
           </Button>
         </div>

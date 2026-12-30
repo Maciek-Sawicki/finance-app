@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
+import { useOnTransactionAdded } from "@/hooks/useOnTransactionAdded";
 import { monthLabel } from "@/lib/date";
 import { sumMoney } from "@/lib/money";
 import type { MonthlyCategory, MonthlyCategoryStats } from "@/lib/types";
@@ -62,6 +63,7 @@ export default function CategoriesDashboard() {
   useEffect(() => {
     if (!settingsLoading) load();
   }, [load, settingsLoading]);
+  useOnTransactionAdded(load);
 
   const byMonth = result?.monthlyCategories ?? {};
   const years = [...new Set(Object.keys(byMonth).map((m) => m.slice(0, 4)))].sort().reverse();

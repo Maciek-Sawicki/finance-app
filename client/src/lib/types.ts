@@ -100,16 +100,6 @@ export interface Transaction {
   __v: number;
 }
 
-export interface Transfer {
-  fromAccountId: string;
-  toAccountId: string;
-  amount: number;
-  currency: string;
-  toCurrency: string;
-  date: string;
-  description?: string;
-}
-
 export interface MonthlyCategory {
   categoryId: string;
   name: string;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { AccountsOverview } from "@/components/Dashboard/AccountsOverview";
 import { BalanceHero } from "@/components/Dashboard/BalanceHero";
@@ -9,11 +8,8 @@ import { BudgetsOverview } from "@/components/Dashboard/BudgetsOverview";
 import { CashFlowChart } from "@/components/Dashboard/CashFlowChart";
 import type { Loadable } from "@/components/Dashboard/DashboardCard";
 import { RecentTransactions } from "@/components/Dashboard/RecentTransactions";
-import { CreateTransactionDialog } from "@/components/Transactions/CreateTransactionDialog";
-import { Button } from "@/components/ui/button";
-import { useAccounts } from "@/contexts/AccountsContext";
-import { useCategories } from "@/contexts/CategoriesContext";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
+import { useOnTransactionAdded } from "@/hooks/useOnTransactionAdded";
 import type { AccountSummaryResponse, Budget, MonthlySummaryData, TotalBalanceResponse, Transaction } from "@/lib/types";
 import { AccountsService } from "@/services/accounts";
 import { BudgetsService } from "@/services/budgets";
@@ -22,15 +18,12 @@ import { TransactionsService } from "@/services/transactions";
 
 export default function Dashboard() {
   const { currency, currencies, setCurrency, loading: settingsLoading } = useDisplayCurrency();
-  const { accounts } = useAccounts();
-  const { categories } = useCategories();
 
   const [balance, setBalance] = useState<Loadable<TotalBalanceResponse>>();
   const [summary, setSummary] = useState<Loadable<MonthlySummaryData>>();
   const [budgets, setBudgets] = useState<Loadable<Budget[]>>();
   const [transactions, setTransactions] = useState<Loadable<Transaction[]>>();
   const [accountSummary, setAccountSummary] = useState<Loadable<AccountSummaryResponse>>();
-  const [createOpen, setCreateOpen] = useState(false);
 
   // Each card fills in as its own request finishes. A reload keeps the old
   // numbers on screen until the new ones arrive, so they roll over instead of
@@ -59,25 +52,14 @@ export default function Dashboard() {
   useEffect(() => {
     if (!settingsLoading) load();
   }, [load, settingsLoading]);
-
-  const handleSave = async (data: Partial<Transaction>) => {
-    if (data.type === "transfer") await TransactionsService.createTransfer(data);
-    else await TransactionsService.create(data);
-    toast.success(data.type === "transfer" ? "Transfer added" : "Transaction added");
-    load();
-  };
+  useOnTransactionAdded(load);
 
   return (
     // Container queries: the sidebar takes a varying share of the window, so the
     // columns follow the space that is actually left.
     <div className="@container mx-auto w-full max-w-7xl md:px-6 md:pb-6">
     <div className="grid grid-flow-dense gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
-      <div className="flex items-center justify-between gap-4 @xl:col-span-2 @4xl:col-span-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus /> Add transaction
-        </Button>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight @xl:col-span-2 @4xl:col-span-3">Dashboard</h1>
 
       <div className="min-w-0 @xl:col-span-2 @4xl:col-span-3">
         <BalanceHero
@@ -93,14 +75,6 @@ export default function Dashboard() {
       <BudgetsOverview budgets={budgets} onRetry={load} />
       <RecentTransactions className="@xl:col-span-2" transactions={transactions} onRetry={load} />
       <AccountsOverview summary={accountSummary} onRetry={load} />
-
-      <CreateTransactionDialog
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        accounts={accounts}
-        categories={categories}
-        onSave={handleSave}
-      />
     </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { Loadable } from "@/components/Dashboard/DashboardCard";
 import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
+import { useOnTransactionAdded } from "@/hooks/useOnTransactionAdded";
 import type { Budget } from "@/lib/types";
 import { BudgetsService } from "@/services/budgets";
 
@@ -27,6 +28,7 @@ export function useBudgets(which: "active" | "all") {
   useEffect(() => {
     if (!loading) load();
   }, [load, loading]);
+  useOnTransactionAdded(load);
 
   return { budgets, load };
 }
