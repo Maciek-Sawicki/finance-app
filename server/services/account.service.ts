@@ -178,8 +178,8 @@ export const createAccountService = (
 
   // Just the totals of getSummary; null when the user has no accounts (404).
   const getTotalBalance = async (userId: Id, targetCurrency: string) => {
-    const { accounts, total, totalAfterRAndP } = await getSummary(userId, targetCurrency);
-    return accounts.length === 0 ? null : { totalBalance: total, totalAfterRP: totalAfterRAndP };
+    const { total, totalAfterRAndP } = await getSummary(userId, targetCurrency);
+    return { totalBalance: total, totalAfterRP: totalAfterRAndP };
   };
 
   return {

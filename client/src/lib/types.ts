@@ -8,30 +8,15 @@ export interface User {
   country: string
 }
 
-export interface UserSettings {
-  _id: string
-  userId: string
-  defaultCurrency: string
-  favoriteCurrencies: string[]
-  locale: string  
-  theme: "light" | "dark" | "system"
-  dateFormat: string             
-  country: string
-  updatedAt: string
-}
-
-
-export interface UserProfileResponse {
-  user: User
-  settings: UserSettings
-}
-
+export type NewUser = Pick<User, "username" | "email" | "firstName" | "lastName" | "country"> & { password: string };
 
 export interface AuthContextType {
   user: User | null
-  signIn: (email: string, password: string) => Promise<void>
+  signIn: (login: string, password: string) => Promise<void>
   signOut: () => Promise<void>
-  signUp: (data: any) => Promise<any>;
+  updateName: (firstName: string, lastName: string) => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
+  signUp: (data: NewUser) => Promise<void>;
   loading: boolean
 }
 
@@ -100,40 +85,11 @@ export interface Transaction {
   __v: number;
 }
 
-export interface Transfer {
-  fromAccountId: string;
-  toAccountId: string;
-  amount: number;
-  currency: string;
-  toCurrency: string;
-  date: string;
-  description?: string;
-}
-
-export interface YearlyCategory {
-  categoryId: string;
-  name: string;
-  icon: string;
-  color: string;
-  total: number;
-  percent: number;
-}
-
-export interface YearlyCategories {
-  [year: string]: YearlyCategory[];
-}
-
-export interface YearlyCategoryStats {
-  targetCurrency: string;
-  type: "expense" | "income";
-  yearlyCategories: YearlyCategories;
-}
-
 export interface MonthlyCategory {
   categoryId: string;
   name: string;
-  icon: string;
-  color: string;
+  icon: string | null;
+  color: string | null;
   total: number;
   percent: number;
 }
@@ -188,15 +144,19 @@ export interface Budget {
     icon: string;
     color: string;
     type: string;
-  };
+  } | null; // null once the category is deleted
   amount: number;
+  /** Unspent money added from the previous period. */
+  carriedOver?: number;
+  /** amount + carriedOver, in `currency`; convertedAmount is the same in targetCurrency. */
+  limit?: number;
   currency: string;
   spent?: number;
   progress?: number;
   convertedAmount?: number;
   targetCurrency?: string;
   type: "fixed" | "recurring";
-  recurrencePeriod?: "weekly" | "monthly" | "quarterly" | "yearly";
+  recurrencePeriod?: "weekly" | "monthly" | "quarterly" | "yearly" | null;
   carryOver: boolean;
   status: "active" | "completed";
   startDate: string;
@@ -204,24 +164,6 @@ export interface Budget {
   createdAt: string;
   updatedAt: string;
 }
-
-export interface EditBudgetDialogProps {
-  budget: Budget | null;
-  open: boolean;
-  onClose: () => void;
-  onSave: (id: string, data: Partial<Budget>) => Promise<void>;
-};
-
-export interface BudgetFormState {
-  categoryId?: string;
-  amount?: number;
-  currency?: string;
-  startDate?: Date;
-  endDate?: Date;
-  type?: string;
-  carryOver?: boolean;
-  status?: string;
-};
 
 export type RecurringFrequency =
   | "daily"
@@ -232,47 +174,27 @@ export type RecurringFrequency =
   | "yearly"
   | "custom";
 
+/** The API requires exactly one kind of interval to be set. */
 export type CustomInterval = {
-  everyXDays?: number | null;
-  everyXWeeks?: number | null;
-  everyXMonths?: number | null;
-  dayOfMonth?: number | null;
-  dayOfWeek?: 
-    | "Sunday"
-    | "Monday"
-    | "Tuesday"
-    | "Wednesday"
-    | "Thursday"
-    | "Friday"
-    | "Saturday"
-    | null;
-  weekOfMonth?: "First" | "Second" | "Third" | "Fourth" | "Last" | null;
+  everyXDays?: number;
+  everyXWeeks?: number;
+  everyXMonths?: number;
+  dayOfMonth?: number;
+  dayOfWeek?: string;
+  weekOfMonth?: string;
 };
 
 export interface RecurringTransaction {
   _id: string;
-  userId: string;
   name: string;
-  categoryId: any; 
-  accountId: any; 
+  categoryId: string;
+  accountId: string;
   amount: number;
-  currency: string;
-
   frequency: RecurringFrequency;
-  customInterval: CustomInterval;
-
+  customInterval?: CustomInterval;
   nextDueDate: string;
-  endDate?: string | null;
-
-  repeatCount: number;
-  maxRepeats?: number | null;
-
-  description?: string;
   isActive: boolean;
   settled: boolean;
-
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface ImportRecord {
@@ -296,6 +218,29 @@ export interface ImportTransaction {
   categoryId: string | null;
 }
 
+/** Which column (by index) of an imported file holds what. */
+export interface ImportMapping {
+  date: number | null;
+  amount: number | null;
+  /** Money out and in, when the bank splits the amount into two columns. */
+  outflow: number | null;
+  inflow: number | null;
+  description: number[];
+  currency: number | null;
+  dateOrder: "dmy" | "mdy";
+  invert: boolean;
+}
 
-
-
+export interface ImportPreview {
+  columns: { name: string; sample: string }[];
+  mapping: ImportMapping;
+  rowCount: number;
+  newCount: number;
+  /** New rows given a category from the user's earlier transactions. */
+  categorizedCount: number;
+  duplicateCount: number;
+  errorCount: number;
+  errors: { rowNumber: number; message: string }[];
+  /** The first rows that could be read. */
+  rows: (Pick<ImportTransaction, "date" | "amount" | "type" | "description" | "categoryId"> & { rowNumber: number; duplicate: boolean })[];
+}

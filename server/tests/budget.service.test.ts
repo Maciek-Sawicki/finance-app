@@ -277,6 +277,24 @@ describe('budget.service', () => {
       expect(updateData).toMatchObject({ type: 'recurring', recurrencePeriod: 'weekly', endDate: new Date('2026-03-08') });
     });
 
+    it.each([
+      ['keeps the 31st when only the amount changes', 'monthly', 31, { amount: 600, startDate: '2026-02-28' }, 31, '2026-03-30'],
+      ['re-anchors when the start date moves', 'monthly', 31, { startDate: '2026-02-10' }, 10, '2026-03-09'],
+      ['ignores the anchor of a weekly series', 'weekly', 7, { recurrencePeriod: 'monthly' }, 28, '2026-03-27'],
+    ])('recurring series: %s', async (_name, recurrencePeriod, anchorDay, change, expectedAnchor, expectedEnd) => {
+      const budgetRepository = createFakeBudgetRepository();
+      budgetRepository.findById.mockResolvedValue(
+        budget({ type: 'recurring', recurrencePeriod, anchorDay, startDate: new Date('2026-02-28') } as Parameters<typeof budget>[0])
+      );
+      budgetRepository.updateById.mockResolvedValue(budget() as unknown as UpdatedBudget);
+      const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), createFakeTransactionRepository(), createFakeCurrencyService());
+
+      await service.update('user1', 'budget1', change);
+
+      const [, , updateData] = budgetRepository.updateById.mock.calls[0]!;
+      expect(updateData).toMatchObject({ anchorDay: expectedAnchor, endDate: new Date(expectedEnd) });
+    });
+
     it('rejects when the budget does not exist', async () => {
       const budgetRepository = createFakeBudgetRepository();
       budgetRepository.findById.mockResolvedValue(null);

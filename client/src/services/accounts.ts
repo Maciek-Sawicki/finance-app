@@ -5,7 +5,7 @@ export const AccountsService = {
   getAll: async (currency?: string): Promise<Account[]> => {
     const res = await api.get("/accounts", {
       params: {
-        currency: currency ?? undefined, 
+        targetCurrency: currency,
       },
     });
     return res.data;
@@ -34,7 +34,7 @@ export const AccountsService = {
     await api.post(`/accounts/${id}/default`);
   },
   getTotalBalanceAndCurrency: async (currency: string = "USD"): Promise<TotalBalanceResponse> => {
-    const res = await api.get(`/accounts/total-balance?base=${currency}`);
+    const res = await api.get(`/accounts/total-balance?targetCurrency=${currency}`);
     return res.data;
   },  
   getDefaultAccount: async (): Promise<Account> => {
@@ -42,7 +42,7 @@ export const AccountsService = {
     return res.data; 
   },
   getSummary: async (currency: string = "USD"): Promise<AccountSummaryResponse> => {
-    const res = await api.get(`/accounts/summary?currency=${currency}`);
+    const res = await api.get(`/accounts/summary?targetCurrency=${currency}`);
     return res.data;
   },
   

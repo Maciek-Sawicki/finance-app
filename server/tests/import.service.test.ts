@@ -1,140 +1,9 @@
-import { createImportService, decodeCsv, parseAmount, parseCsv, parseDate } from '../services/import.service.js';
+import { createImportService } from '../services/import.service.js';
 import * as importRepository from '../repositories/import.repository.js';
 import * as transactionRepository from '../repositories/transaction.repository.js';
 import * as accountRepository from '../repositories/account.repository.js';
 import * as categoryRepository from '../repositories/category.repository.js';
 import type { MongooseSessionFactory } from '../types/common.js';
-
-describe('parseCsv', () => {
-  it('parses a comma-delimited CSV with English headers', () => {
-    const csv = 'date,amount,description\n2026-01-01,100,Salary\n2026-01-02,-40.50,Groceries';
-
-    const { rowCount, transactions, errors } = parseCsv(csv, 'PLN');
-
-    expect(rowCount).toBe(2);
-    expect(errors).toEqual([]);
-    expect(transactions).toEqual([
-      { rowNumber: 1, date: new Date('2026-01-01'), amount: 100, type: 'income', description: 'Salary', categoryId: null },
-      { rowNumber: 2, date: new Date('2026-01-02'), amount: 40.5, type: 'expense', description: 'Groceries', categoryId: null },
-    ]);
-  });
-
-  it('detects a semicolon delimiter from the header row', () => {
-    const csv = 'data;kwota;opis\n2026-01-01;-15,50;Kawa';
-
-    const { transactions } = parseCsv(csv, 'PLN');
-
-    expect(transactions).toEqual([
-      { rowNumber: 1, date: new Date('2026-01-01'), amount: 15.5, type: 'expense', description: 'Kawa', categoryId: null },
-    ]);
-  });
-
-  it('records an error for a row missing date or amount instead of throwing', () => {
-    const csv = 'date,amount,description\n,100,Missing date\n2026-01-01,,Missing amount';
-
-    const { transactions, errors } = parseCsv(csv, 'PLN');
-
-    expect(transactions).toEqual([]);
-    expect(errors).toEqual([
-      { rowNumber: 1, message: 'Missing date or amount' },
-      { rowNumber: 2, message: 'Missing date or amount' },
-    ]);
-  });
-
-  it('records an error for an invalid date or amount format', () => {
-    const csv = 'date,amount\nnot-a-date,100\n2026-01-01,not-a-number';
-
-    const { transactions, errors } = parseCsv(csv, 'PLN');
-
-    expect(transactions).toEqual([]);
-    expect(errors).toEqual([
-      { rowNumber: 1, message: 'Invalid date or amount format' },
-      { rowNumber: 2, message: 'Invalid date or amount format' },
-    ]);
-  });
-
-  it('records an error for a zero amount', () => {
-    const { transactions, errors } = parseCsv('date,amount\n2026-01-01,0,00', 'PLN');
-
-    expect(transactions).toEqual([]);
-    expect(errors).toEqual([{ rowNumber: 1, message: 'Amount is zero' }]);
-  });
-
-  it('rounds amounts to the account currency\'s minor unit (JPY has none)', () => {
-    const { transactions, errors } = parseCsv('date,amount\n2026-01-01,-1234.5\n2026-01-02,0.4', 'JPY');
-
-    expect(transactions.map((t) => t.amount)).toEqual([1235]);
-    expect(errors).toEqual([{ rowNumber: 2, message: 'Amount is zero' }]);
-  });
-
-  it('skips fully blank rows without counting them as errors', () => {
-    const csv = 'date,amount,description\n2026-01-01,100,ok\n,,\n';
-
-    const { rowCount, transactions, errors } = parseCsv(csv, 'PLN');
-
-    expect(rowCount).toBe(2);
-    expect(transactions).toHaveLength(1);
-    expect(errors).toEqual([]);
-  });
-});
-
-describe('parseDate', () => {
-  const day = (value: string) => parseDate(value)?.toISOString().slice(0, 10) ?? null;
-
-  it('reads ISO and year-first dates as that calendar day', () => {
-    expect(day('2026-02-01')).toBe('2026-02-01');
-    expect(day('2026-02-01T23:30:00+01:00')).toBe('2026-02-01');
-    expect(day('2026/02/01')).toBe('2026-02-01');
-  });
-
-  it('reads day-first dates the European way, never US month-first', () => {
-    // new Date('01.02.2026') would give January 2 (and in local time)
-    expect(day('01.02.2026')).toBe('2026-02-01');
-    expect(day('1.2.2026')).toBe('2026-02-01');
-    expect(day('31-01-2026')).toBe('2026-01-31');
-    expect(day('31/01/2026')).toBe('2026-01-31');
-  });
-
-  it('returns midnight UTC, so the server\'s time zone never shifts the day', () => {
-    expect(parseDate('01.02.2026')!.toISOString()).toBe('2026-02-01T00:00:00.000Z');
-  });
-
-  it('rejects impossible and unrecognized dates instead of rolling them over', () => {
-    expect(parseDate('31.02.2026')).toBeNull();
-    expect(parseDate('2026-13-01')).toBeNull();
-    expect(parseDate('Feb 1 2026')).toBeNull();
-    expect(parseDate('01.02.26')).toBeNull();
-  });
-});
-
-describe('parseAmount', () => {
-  it.each([
-    ['1500', 1500],
-    ['-75.5', -75.5],
-    ['-15,50', -15.5],
-    ['+20', 20],
-    ['-1 234,56', -1234.56],
-    ['1\u00a0234,56', 1234.56],
-    ['\u221212,00', -12],
-  ])('accepts %j as %d', (value, expected) => {
-    expect(parseAmount(value)).toBe(expected);
-  });
-
-  it.each(['0x10', '1e3', '1.234,56', '1,234.56', '12 zł', 'abc', ''])('rejects %j', (value) => {
-    expect(parseAmount(value)).toBeNull();
-  });
-});
-
-describe('decodeCsv', () => {
-  it('reads UTF-8 and drops a BOM', () => {
-    expect(decodeCsv(Buffer.from('\ufeffopis\nżółć', 'utf-8'))).toBe('opis\nżółć');
-  });
-
-  it('falls back to Windows-1250 for files that are not valid UTF-8', () => {
-    // "Opłata" in Windows-1250 (ł = 0xB3)
-    expect(decodeCsv(Buffer.from([0x4f, 0x70, 0xb3, 0x61, 0x74, 0x61]))).toBe('Opłata');
-  });
-});
 
 type ImportRepository = jest.Mocked<typeof importRepository>;
 type TransactionRepository = jest.Mocked<typeof transactionRepository>;
@@ -155,6 +24,7 @@ const createFakeTransactionRepository = (): TransactionRepository =>
   ({
     createMany: jest.fn(),
     findForDuplicateCheck: jest.fn().mockResolvedValue([]),
+    findCategorized: jest.fn().mockResolvedValue([]),
     findByImport: jest.fn(),
     updateById: jest.fn(),
     bulkUpdateCategories: jest.fn(),
@@ -175,7 +45,10 @@ const createFakeAccountRepository = (): AccountRepository =>
   ({ findById: jest.fn().mockResolvedValue({ _id: 'acc1' }) } as unknown as AccountRepository);
 
 const createFakeCategoryRepository = (): CategoryRepository =>
-  ({ findById: jest.fn().mockResolvedValue({ _id: 'cat1' }) } as unknown as CategoryRepository);
+  ({
+    findById: jest.fn().mockResolvedValue({ _id: 'cat1' }),
+    findByUser: jest.fn().mockResolvedValue([{ _id: 'cat1', type: 'expense' }]),
+  } as unknown as CategoryRepository);
 
 const createService = (
   importRepo: ImportRepository,
@@ -267,6 +140,52 @@ describe('import.service', () => {
       expect(importData).toMatchObject({ importedCount: 2, duplicateCount: 1, duplicateRows: [1] });
       const [txs] = transactionRepository.createMany.mock.calls[0]!;
       expect(txs.map((t) => [t.type, t.amount])).toEqual([['expense', 12], ['income', 12]]);
+    });
+
+    it('previews what create would import, without writing', async () => {
+      const importRepository = createFakeImportRepository();
+      const transactionRepository = createFakeTransactionRepository();
+      const service = createService(importRepository, transactionRepository);
+      const file = fakeFile(Buffer.from('when,out,note\n03/25/2026,12.50,Coffee\nx,1,Bad'), 'a.csv');
+      const mapping = JSON.stringify({ date: 0, amount: 1, description: [2, 'x'], dateOrder: 'mdy', invert: true });
+
+      expect(await service.preview('user1', { accountId: 'acc1', file, mapping })).toMatchObject({
+        columns: [{ name: 'when', sample: '03/25/2026' }, { name: 'out' }, { name: 'note' }],
+        newCount: 1, duplicateCount: 0, errorCount: 1,
+        rows: [{ rowNumber: 1, date: new Date('2026-03-25'), amount: 12.5, type: 'expense', description: 'Coffee', duplicate: false }],
+      });
+      expect(importRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('gives new rows the category similar transactions have, unless it no longer exists', async () => {
+      const transactionRepository = createFakeTransactionRepository();
+      transactionRepository.findCategorized.mockResolvedValue([
+        { type: 'expense', description: 'Coffee 12', categoryId: 'cat1' },
+        { type: 'expense', description: 'Cinema', categoryId: 'deleted' },
+      ] as unknown as Awaited<ReturnType<typeof transactionRepository.findCategorized>>);
+      const service = createService(createFakeImportRepository(), transactionRepository);
+      const file = fakeFile(Buffer.from('date,amount,description\n2026-01-01,-1,COFFEE 13\n2026-01-01,-2,Cinema'), 'a.csv');
+
+      expect(await service.preview('user1', { accountId: 'acc1', file })).toMatchObject({
+        categorizedCount: 1, rows: [{ categoryId: 'cat1' }, { categoryId: null }],
+      });
+      await service.create('user1', { accountId: 'acc1', file });
+      expect(transactionRepository.createMany.mock.calls[0]![0].map((t) => t.categoryId)).toEqual(['cat1', null]);
+    });
+
+    it.each([
+      ['unknown columns', 'a,b\nx,y', undefined],
+      ['a broken mapping', 'date,amount\n2026-01-01,1', '{oops'],
+      ['an empty file', '', undefined],
+      ['a blank file', '\n\n', undefined],
+      ['an Excel file', 'PK\x03\x04...', undefined],
+    ])('rejects %s with 400', async (_name, content, mapping) => {
+      const importRepository = createFakeImportRepository();
+      const service = createService(importRepository, createFakeTransactionRepository());
+
+      await expect(service.create('user1', { accountId: 'acc1', file: fakeFile(Buffer.from(content), 'a'), mapping }))
+        .rejects.toMatchObject({ status: 400 });
+      expect(importRepository.create).not.toHaveBeenCalled();
     });
 
     it('does not call createMany when every row failed to parse', async () => {

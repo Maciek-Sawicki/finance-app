@@ -1,218 +1,158 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { toast } from "sonner";
+import { LoadError } from "@/components/Dashboard/DashboardCard";
+import { NameDialog } from "@/components/Profile/NameDialog";
+import { PasswordDialog } from "@/components/Profile/PasswordDialog";
+import { SegmentedControl } from "@/components/SegmentedControl";
+import { useTheme } from "@/components/Theme/theme-provider";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-
-import { UserService } from "@/services/user";
-import type { User, UserSettings } from "@/lib/types";
-
+import { useAuth } from "@/contexts/AuthContext";
+import { useUserSettings, type UserSettings } from "@/contexts/UserSettingsContext";
+import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import { currencies } from "@/lib/constants";
-import { countryConfig, type SupportedCountry } from "@/lib/countryConfig";
-import { useUserSettings } from "@/contexts/UserSettingsContext";
+import { countryConfig } from "@/lib/countryConfig";
+import { cn } from "@/lib/utils";
+
+const THEMES = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
+] as const;
+
+const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
 
 export default function ProfilePage() {
-  const { updateSettings: updateContextSettings } = useUserSettings();
+  const { user } = useAuth();
+  const { settings, loading, updateSettings, refreshSettings } = useUserSettings();
+  const [dialog, setDialog] = useState<"name" | "password" | null>(null);
+  const { theme, setTheme } = useTheme();
+  const { formatMoney, locale } = useCurrencyFormatter();
 
-  const [user, setUser] = useState<User | null>(null);
-  const [settings, setSettings] = useState<UserSettings | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-
-  // Load profile + settings
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const userData = await UserService.getProfile();
-        let settingsData = await UserService.getSettings();
-
-        // fallback to user.country if settings.country is empty
-        if (!settingsData.country && userData.user.country) {
-          settingsData = { ...settingsData, country: userData.user.country };
-        }
-
-        setUser(userData.user);
-        setSettings(settingsData);
-      } catch (error) {
-        console.error("Error fetching profile data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const handleSave = async () => {
-    if (!settings) return;
-
-    setIsSaving(true);
+  const save = async (updates: Partial<UserSettings>) => {
     try {
-      // Update backend and context
-      await updateContextSettings(settings);
-      setSettings({ ...settings }); // refresh local state
+      await updateSettings(updates);
+      toast.success("Saved", { id: "settings" });
     } catch (err) {
-      console.error("Error updating settings:", err);
-    } finally {
-      setIsSaving(false);
+      console.error("Error saving settings:", err);
+      toast.error("Could not save the change. Try again.", { id: "settings" });
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="max-w-3xl mx-auto p-6 space-y-6">
-        {/* Card: Personal Information */}
-        <div className="space-y-4 border rounded-lg p-4 animate-pulse">
-          <Skeleton className="h-6 w-1/3 mb-2" /> {/* CardTitle */}
-          <div className="grid grid-cols-2 gap-4">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-
-        {/* Card: Preferences */}
-        <div className="space-y-4 border rounded-lg p-4 animate-pulse">
-          <Skeleton className="h-6 w-1/3 mb-2" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-
-        <Skeleton className="h-10 w-32 rounded-md animate-pulse" />
-      </div>
-    );
-  }
-
-  if (!user || !settings) {
-    return (
-      <div className="p-4 text-center text-muted-foreground">
-        User data not found.
-      </div>
-    );
-  }
+  const date = (value: Date) => value.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
 
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-6">
-      {/* PROFILE INFO */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Personal Information</CardTitle>
-        </CardHeader>
+    <div className="mx-auto w-full max-w-4xl space-y-4 md:px-6 md:pb-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
 
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+      {user && (
+        <Card className="flex flex-wrap items-center gap-4 p-5">
+          <Avatar className="size-14 rounded-xl">
+            <AvatarFallback className="rounded-xl bg-primary text-lg font-semibold text-primary-foreground">
+              {`${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-lg font-semibold">{user.firstName} {user.lastName}</h2>
+            <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              @{user.username}
+              {/* Not part of the sign-in response, only of a page load. */}
+              {user.createdAt && ` · Since ${date(new Date(user.createdAt))}`}
+            </p>
+          </div>
+          <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
+            <Button variant="outline" onClick={() => setDialog("name")}>Edit name</Button>
+            <Button variant="outline" onClick={() => setDialog("password")}>Change password</Button>
+          </div>
+          <NameDialog open={dialog === "name"} onClose={() => setDialog(null)} />
+          <PasswordDialog open={dialog === "password"} onClose={() => setDialog(null)} />
+        </Card>
+      )}
+
+      <Card className="p-5" aria-busy={loading}>
+        <h2 className="mb-4 font-semibold">Preferences</h2>
+        {settings ? (
+          <div className="space-y-6">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <div className="min-w-0">
+                <Label htmlFor="country">Region</Label>
+                <Select value={settings.country ?? ""} onValueChange={(country) => save({ country })}>
+                  <SelectTrigger id="country"><SelectValue placeholder="Select region" /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(countryConfig).map(([code, { flag, name }]) => (
+                      <SelectItem key={code} value={code}>{flag} {name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {formatMoney(12345.6, settings.defaultCurrency)} · {date(new Date())}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <Label htmlFor="currency">Main currency</Label>
+                <Select value={settings.defaultCurrency} onValueChange={(defaultCurrency) => save({ defaultCurrency })}>
+                  <SelectTrigger id="currency"><SelectValue placeholder="Select currency" /></SelectTrigger>
+                  <SelectContent>
+                    {currencies.map(({ code }) => (
+                      <SelectItem key={code} value={code}>{code} · {currencyNames.of(code)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="mt-2 text-sm text-muted-foreground">Totals are shown in it.</p>
+              </div>
+            </div>
+
             <div>
-              <label className="block text-sm text-muted-foreground mb-1">First Name</label>
-              <Input value={user.firstName} disabled />
+              <p className="text-sm font-medium">Other currencies</p>
+              <p className="mb-2 text-sm text-muted-foreground">Ones you can switch totals to.</p>
+              <div role="group" aria-label="Other currencies" className="flex flex-wrap gap-2">
+                {currencies
+                  .filter(({ code }) => code !== settings.defaultCurrency)
+                  .map(({ code }) => {
+                    const chosen = settings.favoriteCurrencies;
+                    const on = chosen.includes(code);
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        aria-pressed={on}
+                        title={currencyNames.of(code)}
+                        onClick={() => save({ favoriteCurrencies: on ? chosen.filter((c) => c !== code) : [...chosen, code] })}
+                        className={cn(
+                          "h-9 rounded-full border px-3 text-sm transition-[color,background-color,scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95",
+                          on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-accent"
+                        )}
+                      >
+                        {code}
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
+
             <div>
-              <label className="block text-sm text-muted-foreground mb-1">Last Name</label>
-              <Input value={user.lastName} disabled />
+              <p className="mb-2 text-sm font-medium">Theme on this device</p>
+              <SegmentedControl label="Theme" options={THEMES} value={theme} onChange={setTheme} />
             </div>
           </div>
-
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1">Email</label>
-            <Input value={user.email} disabled />
-          </div>
-
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1">Username</label>
-            <Input value={user.username} disabled />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* SETTINGS */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Preferences</CardTitle>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {/* COUNTRY SELECT */}
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1">Country</label>
-            <Select
-              value={settings.country ?? ""}
-              onValueChange={(value: SupportedCountry) =>
-                setSettings({ ...settings, country: value })
-              }
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue placeholder="Select country" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(countryConfig).map(([code, info]) => (
-                  <SelectItem key={code} value={code}>
-                    {info.flag} {info.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* DEFAULT CURRENCY SELECT */}
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1">Default Currency</label>
-            <Select
-              value={settings.defaultCurrency ?? ""}
-              onValueChange={(value) =>
-                setSettings({ ...settings, defaultCurrency: value })
-              }
-            >
-              <SelectTrigger className="mt-1">
-                <SelectValue placeholder="Select currency" />
-              </SelectTrigger>
-              <SelectContent>
-                {currencies.map((c) => (
-                  <SelectItem key={c.code} value={c.code}>
-                    {c.code}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* FAVORITE CURRENCIES */}
-          <div>
-            <label className="block text-sm text-muted-foreground mb-1">Favorite Currencies</label>
-            <div className="grid grid-cols-3 gap-2">
-              {currencies.map((c) => (
-                <label key={c.code} className="flex items-center gap-2">
-                  <Checkbox
-                    checked={settings.favoriteCurrencies.includes(c.code)}
-                    onCheckedChange={(checked) => {
-                      if (!settings) return;
-                      const newFavs =
-                        checked === true
-                          ? [...settings.favoriteCurrencies, c.code]
-                          : settings.favoriteCurrencies.filter((v) => v !== c.code);
-                      setSettings({ ...settings, favoriteCurrencies: newFavs });
-                    }}
-                  />
-                  {c.code}
-                </label>
-              ))}
+        ) : loading ? (
+          <div className="space-y-6">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <Skeleton className="h-20" />
+              <Skeleton className="h-20" />
             </div>
+            <Skeleton className="h-32" />
+            <Skeleton className="h-16 w-56" />
           </div>
-        </CardContent>
+        ) : (
+          <LoadError onRetry={refreshSettings} />
+        )}
       </Card>
-
-      {/* SAVE BUTTON */}
-      <Button
-        onClick={handleSave}
-        disabled={isSaving}
-        className="w-full md:w-auto"
-      >
-        {isSaving ? "Saving..." : "Save Changes"}
-      </Button>
     </div>
   );
 }

@@ -1,10 +1,20 @@
 import * as importService from "../services/import.service.js";
 import { asyncHandler } from "../middleware/asyncHandler.js";
 
+export const previewImport = asyncHandler(async (req, res) => {
+  const preview = await importService.preview(req.user._id, {
+    accountId: req.body.accountId,
+    file: req.file,
+    mapping: req.body.mapping,
+  });
+  res.json(preview);
+});
+
 export const createImport = asyncHandler(async (req, res) => {
   const importRecord = await importService.create(req.user._id, {
     accountId: req.body.accountId,
     file: req.file,
+    mapping: req.body.mapping,
   });
   res.status(201).json({ message: "Import completed", import: importRecord });
 });

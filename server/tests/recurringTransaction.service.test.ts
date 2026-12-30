@@ -115,12 +115,26 @@ describe('recurringTransaction.service', () => {
 
     it('re-anchors the schedule when nextDueDate changes', async () => {
       const repository = createFakeRepository();
+      repository.findById.mockResolvedValue(recurring({ anchorDay: 1 }));
       repository.updateById.mockResolvedValue(recurring());
       const service = createService(repository);
 
       await service.update('user1', 'rec1', { nextDueDate: '2026-03-30' });
 
       expect(repository.updateById).toHaveBeenCalledWith('user1', 'rec1', { nextDueDate: '2026-03-30', anchorDay: 30 });
+    });
+
+    it.each([
+      ['keeps the 31st when the clamped date is sent back unchanged', 31, { nextDueDate: '2026-02-28' }, { nextDueDate: '2026-02-28' }],
+      ['drops an anchor the date has moved away from', 5, { frequency: 'monthly' }, { frequency: 'monthly', anchorDay: 28 }],
+    ])('%s', async (_name, anchorDay, change, expected) => {
+      const repository = createFakeRepository();
+      repository.findById.mockResolvedValue(recurring({ anchorDay, nextDueDate: new Date('2026-02-28') }));
+      repository.updateById.mockResolvedValue(recurring());
+
+      await createService(repository).update('user1', 'rec1', change);
+
+      expect(repository.updateById).toHaveBeenCalledWith('user1', 'rec1', expected);
     });
 
     it('rejects with 404 when the transaction does not belong to the user', async () => {

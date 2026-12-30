@@ -11,6 +11,17 @@ export const signInLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Counted per user, not per address: whoever holds a stolen session must not
+// be able to guess the current password from many addresses.
+export const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => String(req.user._id),
+  message: { message: 'Too many attempts. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Looser than sign-in (it's a legitimate, infrequent action) but still
 // bounded, to stop automated mass account creation.
 export const signUpLimiter = rateLimit({

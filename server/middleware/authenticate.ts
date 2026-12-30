@@ -38,6 +38,12 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
       return res.status(401).json({ message: "Unauthorized: User not found." });
     }
 
+    // Changing the password signs out every other device. `iat` is in seconds.
+    const issuedAt = typeof decoded === "object" ? decoded.iat ?? 0 : 0;
+    if (user.passwordChangedAt && issuedAt * 1000 < user.passwordChangedAt.getTime()) {
+      return res.status(401).json({ message: "Session expired. Please sign in again." });
+    }
+
     req.user = user;
     next();
   } catch (error) {

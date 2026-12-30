@@ -21,7 +21,7 @@ export const RatesService = {
         if (cache.date === today) {
           return cache.rates;
         }
-      } catch (e) {
+      } catch {
         console.warn("Invalid rates cache, refetching...");
       }
     }

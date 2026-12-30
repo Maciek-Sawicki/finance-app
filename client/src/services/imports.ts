@@ -1,15 +1,23 @@
 import api from "@/lib/api";
-import type { ImportRecord, ImportTransaction } from "@/lib/types";
+import type { ImportMapping, ImportPreview, ImportRecord, ImportTransaction } from "@/lib/types";
+
+const importForm = (accountId: string, file: File, mapping?: ImportMapping) => {
+  const form = new FormData();
+  form.append("accountId", accountId);
+  if (mapping) form.append("mapping", JSON.stringify(mapping));
+  form.append("file", file);
+  return form;
+};
 
 export const ImportService = {
-  uploadCsv: async (accountId: string, file: File): Promise<{ message: string; import: ImportRecord }> => {
-    const formData = new FormData();
-    formData.append("accountId", accountId);
-    formData.append("file", file);
-
-    const res = await api.post("/imports", formData);
-
+  /** What importing the file would add; nothing is saved. */
+  preview: async (accountId: string, file: File, mapping?: ImportMapping): Promise<ImportPreview> => {
+    const res = await api.post("/imports/preview", importForm(accountId, file, mapping));
     return res.data;
+  },
+  create: async (accountId: string, file: File, mapping: ImportMapping): Promise<ImportRecord> => {
+    const res = await api.post("/imports", importForm(accountId, file, mapping));
+    return res.data.import;
   },
   getImports: async (): Promise<ImportRecord[]> => {
     const res = await api.get("/imports");
@@ -23,26 +31,10 @@ export const ImportService = {
     return res.data;
   },
 
-  updateTransactionCategory: async (
-    transactionId: string,
-    categoryId: string
-  ) => {
-    const res = await api.patch(
-      `/imports/transactions/${transactionId}/category`,
-      { categoryId }
-    );
-    return res.data;
-  },
-
-  batchUpdateCategories: async (
-    importId: string,
-    updates: { transactionId: string; categoryId: string }[]
-  ) => {
-    const res = await api.patch(
-      `/imports/${importId}/categories`,
-      { updates }
-    );
-    return res.data;
+  updateCategories: async (importId: string, transactionIds: string[], categoryId: string) => {
+    await api.patch(`/imports/${importId}/categories`, {
+      updates: transactionIds.map((transactionId) => ({ transactionId, categoryId })),
+    });
   },
 
   deleteImport: async (importId: string) => {

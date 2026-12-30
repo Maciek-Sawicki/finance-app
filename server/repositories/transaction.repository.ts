@@ -157,7 +157,8 @@ export const toggleSettledById = (userId: Id, transactionId: Id) =>
 
 export const findPaginated = (userId: Id, filter: mongoose.QueryFilter<TransactionAttrs>, { skip, limit }: { skip: number; limit: number }) =>
   Transaction.find({ userId, ...filter })
-    .sort({ date: -1 })
+    // _id breaks ties: without it rows of the same day can repeat or go missing between pages.
+    .sort({ date: -1, createdAt: -1, _id: -1 })
     .skip(skip)
     .limit(limit)
     .populate("categoryId accountId");
@@ -166,7 +167,7 @@ export const count = (userId: Id, filter: mongoose.QueryFilter<TransactionAttrs>
   Transaction.countDocuments({ userId, ...filter });
 
 export const findRecent = (userId: Id, limit: number) =>
-  Transaction.find({ userId }).sort({ date: -1 }).limit(limit).populate("categoryId accountId");
+  Transaction.find({ userId }).sort({ date: -1, createdAt: -1 }).limit(limit).populate("categoryId accountId");
 
 export const findByImport = (userId: Id, importId: Id) =>
   Transaction.find({ userId, importId }).sort({ date: -1 });
@@ -174,6 +175,15 @@ export const findByImport = (userId: Id, importId: Id) =>
 // Just the fields duplicate detection compares, for one account and day range.
 export const findForDuplicateCheck = (userId: Id, accountId: Id, from: Date, to: Date) =>
   Transaction.find({ userId, accountId, date: { $gte: from, $lt: to } }).select("date type amount").lean();
+
+// What category suggestions learn from, newest first. Transfers are left out:
+// their category is the app's own.
+export const findCategorized = (userId: Id, limit: number) =>
+  Transaction.find({ userId, transferId: null, categoryId: { $ne: null }, description: { $nin: [null, ""] } })
+    .sort({ date: -1 })
+    .limit(limit)
+    .select("type description categoryId")
+    .lean();
 
 export const deleteByImport = (userId: Id, importId: Id) =>
   Transaction.updateMany({ userId, importId }, softDeleteUpdate());

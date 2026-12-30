@@ -3,7 +3,7 @@ import * as categoryService from '../services/category.service.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
 export const createCategory = asyncHandler(async (req, res) => {
-  const { name, type, icon } = req.body;
+  const { name, type, icon, favorite } = req.body;
   const userId = req.user._id;
 
   if (!name || !type) {
@@ -15,7 +15,7 @@ export const createCategory = asyncHandler(async (req, res) => {
     return res.status(409).json({ message: 'Category already exists.' });
   }
 
-  const newCategory = await categoryRepository.create({ userId, name, type, icon });
+  const newCategory = await categoryRepository.create({ userId, name, type, icon, favorite });
   res.status(201).json({ message: 'Category created successfully', category: newCategory });
 });
 

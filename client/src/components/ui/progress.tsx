@@ -2,11 +2,11 @@
 
 type ProgressBarProps = {
   value: number; // 0-100
-  color?: string; // np. "chart-1", "chart-2"
+  color?: string; // np. "primary", "destructive"
   className?: string;
 };
 
-export function ProgressBar({ value, color = "chart-2", className }: ProgressBarProps) {
+export function ProgressBar({ value, color = "primary", className }: ProgressBarProps) {
   return (
     <div
       className={`w-full h-3 bg-muted rounded-md overflow-hidden ${className ?? ""}`}

@@ -25,6 +25,8 @@ const userSchema = new Schema({
     minLength: 8,
     select: false, // Exclude password from queries by default
   },
+  // Sessions started before this are no longer valid (see authenticate).
+  passwordChangedAt: { type: Date },
 }, {
   timestamps: true,
 });

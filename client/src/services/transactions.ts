@@ -1,5 +1,5 @@
 import api from "@/lib/api";
-import type { Transaction, Transfer } from "@/lib/types";
+import type { Transaction } from "@/lib/types";
 
 type PaginatedResponse<T> = {
   data: T[];
@@ -8,8 +8,24 @@ type PaginatedResponse<T> = {
   totalPages: number;
 };
 
+type NewTransaction = Pick<Transaction, "type" | "amount" | "date" | "settled"> & {
+  accountId: string;
+  categoryId: string;
+  description: string;
+  exclude: boolean;
+};
+
+type NewTransfer = {
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  toAmount?: number;
+  description: string;
+  date: string;
+};
+
 export const TransactionsService = {
-  getAll: async (params?: Record<string, any>): Promise<PaginatedResponse<Transaction>> => {
+  getAll: async (params?: Record<string, string | number | undefined>): Promise<PaginatedResponse<Transaction>> => {
     const res = await api.get("/transactions", { params });
     return res.data;
   },
@@ -21,11 +37,12 @@ export const TransactionsService = {
     const res = await api.get(`/transactions`, { params: { accountId: accountId } });
     return res.data;
   },
-  create: async (transaction: Partial<Transaction>): Promise<Transaction> => {
+  /** Returns the new transaction's id. */
+  create: async (transaction: NewTransaction): Promise<string> => {
     const res = await api.post("/transactions", transaction);
-    return res.data;
+    return res.data.transaction._id;
   },
-  update: async (id: string, transaction: Partial<Transaction>): Promise<Transaction> => {
+  update: async (id: string, transaction: Partial<NewTransaction>): Promise<Transaction> => {
     const res = await api.put(`/transactions/${id}`, transaction);
     return res.data;
   },
@@ -36,9 +53,10 @@ export const TransactionsService = {
     const res = await api.patch(`/transactions/${id}/toggle-settled`);
     return res.data;
   },
-  createTransfer: async (transfer: Partial<Transfer>): Promise<Transfer> => {
+  /** Returns the id of one of its two transactions; deleting that deletes the transfer. */
+  createTransfer: async (transfer: NewTransfer): Promise<string> => {
     const res = await api.post("/transactions/transfer", transfer);
-    return res.data;
+    return res.data.transactions[0]._id;
   },
   getLastTransactions: async (limit: number = 5): Promise<Transaction[]> => {
     const res = await api.get("/transactions/last", { params: { limit } });

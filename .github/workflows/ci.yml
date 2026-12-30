@@ -41,5 +41,7 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
-      # Type check + production build. Lint is left out until the client rebuild clears its existing errors.
+      - run: npm run lint
+      - run: npm test
+      # Type check + production build.
       - run: npm run build

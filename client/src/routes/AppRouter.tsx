@@ -1,173 +1,76 @@
-import * as React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
-import Dashboard from "../pages/Dashboard";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
+import { matchPath, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import PrivateRoute from "@/components/PrivateRoute";
+import { ProtectedLayout } from "@/layouts/ProtectedLayout";
 
-import Accounts from "../pages/Accounts";
-import AccountsDashboard from "../pages/AccountsDashboard";
-import AccountPage from "../pages/AccountPage";
+// Each page is a file of its own, so opening the app only loads the one shown.
+const PAGES = [
+  { path: "/", load: () => import("@/pages/Dashboard") },
+  { path: "/profile", load: () => import("@/pages/Profile") },
+  { path: "/accounts", load: () => import("@/pages/AccountsDashboard") },
+  { path: "/accounts/all/*", load: () => import("@/pages/Accounts") },
+  { path: "/accounts/:id", load: () => import("@/pages/AccountPage") },
+  { path: "/categories/all/*", load: () => import("@/pages/Categories") },
+  { path: "/categories/*", load: () => import("@/pages/CategoriesDashboard") },
+  { path: "/transactions/all/*", load: () => import("@/pages/Transactions") },
+  { path: "/budgets/all/*", load: () => import("@/pages/Budgets") },
+  { path: "/budgets/*", load: () => import("@/pages/BudgetsDashboard") },
+  { path: "/recurring-transactions/all/*", load: () => import("@/pages/RecurringTransactions") },
+  { path: "/import/*", load: () => import("@/pages/Imports") },
+].map(({ path, load }) => {
+  const page = {
+    path,
+    Page: lazy(load) as ComponentType,
+    load: () => load().then((module) => { page.Page = module.default; }),
+  };
+  return page;
+});
 
-import Categories from "../pages/Categories";
-import CategoriesDashboard from "../pages/CategoriesDashboard";
+/**
+ * A page that is already loaded is rendered directly: lazy() would still show
+ * the skeleton for 300 ms, React's shortest time for one. The choice is kept
+ * while the page is open, since switching would start it over.
+ */
+function PageView({ page }: { page: (typeof PAGES)[number] }) {
+  const [Page] = useState(() => page.Page);
+  return <Page />;
+}
 
-import BudgetsDashboardPage from "../pages/BudgetsDashboard";
+const AuthLayout = lazy(() => import("@/layouts/AuthLayout").then((module) => ({ default: module.AuthLayout })));
+const SignIn = lazy(() => import("@/pages/SignIn"));
+const SignUp = lazy(() => import("@/pages/SignUp"));
 
-import Transactions from "../pages/Transactions";
-import Budgets from "../pages/Budgets";
-import RecurringTransactionsPage from "../pages/RecurringTransactions";
-import ImportsPage from "../pages/Imports";
+// Fetched next to the "who is signed in" request instead of after it. A failure
+// shows up when the page itself is rendered.
+PAGES.find(({ path }) => matchPath(path, location.pathname))?.load().catch(() => {});
 
-import SignIn from "../pages/SignIn";
-import SignUp from "../pages/SignUp";
-import Profile from "../pages/Profile";
-import PrivateRoute from "../components/PrivateRoute";
-import { ProtectedLayout } from "../layouts/ProtectedLayout";
+/** Stays in place while the pages inside change. */
+function Shell() {
+  // The other pages follow once this one is up, so moving between them is instant.
+  useEffect(() => {
+    const timer = setTimeout(() => PAGES.forEach(({ load }) => load().catch(() => {})), 2000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <ProtectedLayout>
+      <Outlet />
+    </ProtectedLayout>
+  );
+}
 
-
-const AppRouter: React.FC = () => (
-  <Routes>
-    <Route path="/signin" element={<SignIn />} />
-    <Route path="/signup" element={<SignUp />} />
-
-    <Route
-      path="/profile"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <Profile />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <Dashboard />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    {/* {Accounts} */}
-    <Route
-      path="/accounts"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <AccountsDashboard />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-    <Route
-      path="/accounts/all/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <Accounts />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/accounts/:id"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <AccountPage />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-
-
-    {/* {Categories} */}
-
-    <Route
-      path="/categories/all/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <Categories />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/categories/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <CategoriesDashboard />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    {/* Transactions */}
-
-    <Route
-      path="/transactions/all/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <Transactions />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/budgets/all/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <Budgets />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/budgets/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <BudgetsDashboardPage />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/recurring-transactions/all/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <RecurringTransactionsPage />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route
-      path="/import/*"
-      element={
-        <PrivateRoute>
-          <ProtectedLayout>
-            <ImportsPage />
-          </ProtectedLayout>
-        </PrivateRoute>
-      }
-    />
-
-    <Route path="*" element={<Navigate to="/" replace />} />
-  </Routes>
-);
-
-export default AppRouter;
+export default function AppRouter() {
+  return (
+    <Suspense fallback={null}>
+      <Routes>
+        <Route element={<AuthLayout />}>
+          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signup" element={<SignUp />} />
+        </Route>
+        <Route element={<PrivateRoute><Shell /></PrivateRoute>}>
+          {PAGES.map((page) => <Route key={page.path} path={page.path} element={<PageView page={page} />} />)}
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
+  );
+}

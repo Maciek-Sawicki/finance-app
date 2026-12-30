@@ -1,12 +1,12 @@
 import React, { createContext, useEffect, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import api from "../lib/api";
-import type { AuthContextType } from "../lib/types";
+import type { AuthContextType, NewUser, User } from "../lib/types";
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -27,13 +27,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     fetchUser();
   }, []);
 
-  const signUp = async (data: any) => {
-    const res = await api.post("/auth/signup", data)
-    return res.data
-  }
+  const signUp = async (data: NewUser) => {
+    const res = await api.post("/auth/signup", data); // starts the session too
+    setUser(res.data.user);
+  };
 
-  const signIn = async (email: string, password: string) => {
-    const res = await api.post('/auth/signin', { email, password });
+  // A username can't be mistaken for an email: only one of them is sent.
+  const signIn = async (login: string, password: string) => {
+    const res = await api.post("/auth/signin", { [login.includes("@") ? "email" : "username"]: login, password });
     setUser(res.data.user);
   };
 
@@ -48,8 +49,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const updateName = async (firstName: string, lastName: string) => {
+    const res = await api.patch("/auth/me", { firstName, lastName });
+    setUser(res.data.user);
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    await api.post("/auth/password", { currentPassword, newPassword });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, signIn, signOut, signUp, loading }}>
+    <AuthContext.Provider value={{ user, signIn, signOut, signUp, updateName, changePassword, loading }}>
       {children}
     </AuthContext.Provider>
   );

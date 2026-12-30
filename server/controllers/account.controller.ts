@@ -117,10 +117,6 @@ export const getTotalBalance = asyncHandler(async (req, res) => {
   }
 
   const totals = await accountService.getTotalBalance(req.user._id, targetCurrency);
-  if (!totals) {
-    return res.status(404).json({ message: "No accounts found." });
-  }
-
   res.status(200).json({ ...totals, currency: targetCurrency });
 });
 

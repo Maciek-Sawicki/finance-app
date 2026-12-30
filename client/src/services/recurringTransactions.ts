@@ -7,11 +7,6 @@ export const RecurringTransactionsService = {
     return res.data; 
   },
 
-  getById: async (id: string): Promise<RecurringTransaction> => {
-    const res = await api.get(`/recurring-transactions/${id}`);
-    return res.data;
-  },
-
   create: async (transaction: Partial<RecurringTransaction>) => {
     const res = await api.post("/recurring-transactions", transaction);
     return res.data;

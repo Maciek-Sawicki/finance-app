@@ -1,35 +1,67 @@
 "use client";
 
-import { AccountsPieChart } from "@/components/Accounts/AccountsPieChart";
-import { DefaultAccountCard } from "@/components/Accounts/DefaultAccount";
-import { TotalBalanceCard } from "@/components/Accounts/TotalBalance";
-import { AccountsCurrencyPieChart } from "@/components/Accounts/AccountsCurrencyPieChart";
-import { TotalBalanceByCurrencyCard } from "@/components/Accounts/TotalBalanceByCurrencyCard";
-import { TopAccountsCard } from "@/components/Accounts/TopAccounts";
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { AccountCard, AccountCardSkeleton } from "@/components/Accounts/AccountCard";
+import { AccountsSummary } from "@/components/Accounts/AccountsSummary";
+import { AccountDialog } from "@/components/Accounts/AccountDialog";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useConvertedAccounts } from "@/hooks/useConvertedAccounts";
+import { useDisplayCurrency } from "@/hooks/useDisplayCurrency";
+import { sumMoney } from "@/lib/money";
+import type { Account } from "@/lib/types";
 
-export default function Dashboard() {
+export default function AccountsDashboard() {
+  const { currency, currencies, setCurrency, loading: settingsLoading } = useDisplayCurrency();
+  const { accounts, load } = useConvertedAccounts(currency, settingsLoading);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const converted = (account: Account) => account.convertedBalance ?? 0;
+  const held = sumMoney((accounts ?? []).map((a) => Math.max(0, converted(a))));
+
   return (
-    <div className="grid gap-6 p-6 md:grid-cols-2 lg:grid-cols-3 auto-rows-min">
-      <div className="col-span-1 row-span-2">
-        <TopAccountsCard /> 
+    <div className="@container mx-auto w-full max-w-7xl md:px-6 md:pb-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/accounts/all">Manage</Link>
+          </Button>
+          <Button variant="outline" onClick={() => setCreateOpen(true)}>
+            <Plus /> Add account
+          </Button>
+        </div>
       </div>
-      <div className="col-span-1">
-        <TotalBalanceCard />
-      </div>
-      <div className="col-span-1">
-        <DefaultAccountCard />
-      </div>
-      <div className="col-span-1 row-span-3">
-        <AccountsPieChart /> 
-      </div>
-      <div className="col-span-1 row-span-3">
-        <AccountsCurrencyPieChart /> 
-      </div>
-      <div className="col-span-1 row-span-2">
-        <TotalBalanceByCurrencyCard />
-      </div>
+
+      <AccountsSummary
+        accounts={accounts}
+        currency={currency}
+        currencies={currencies}
+        onCurrencyChange={setCurrency}
+        onRetry={load}
+      />
+
+      {accounts?.length === 0 ? (
+        <Card className="mt-4 p-10 text-center text-sm text-muted-foreground">
+          No accounts yet. Add your first one to start tracking your money.
+        </Card>
+      ) : (
+        accounts !== null && (
+          <ul className="mt-4 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
+            {accounts
+              ? [...accounts].sort((a, b) => converted(b) - converted(a)).map((account) => (
+                  <li key={account._id} className="min-w-0 animate-in duration-300 fade-in motion-reduce:animate-none">
+                    <AccountCard account={account} share={converted(account) > 0 ? (converted(account) / held) * 100 : null} />
+                  </li>
+                ))
+              : Array.from({ length: 6 }, (_, i) => <li key={i}><AccountCardSkeleton /></li>)}
+          </ul>
+        )
+      )}
+
+      <AccountDialog open={createOpen} onClose={() => setCreateOpen(false)} onSaved={load} />
     </div>
   );
 }
-
-

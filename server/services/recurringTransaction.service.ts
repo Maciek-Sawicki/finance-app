@@ -7,6 +7,7 @@ import type { RecurringTransactionAttrs, RecurringTransactionDocument } from "..
 import type { TransactionAttrs } from "../models/transaction.model.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
 import { calculateNextDate } from "./recurringSchedule.js";
+import { daysInMonth } from "../libs/utils/dates.js";
 import { roundMoney } from "../libs/utils/money.js";
 
 type RecurringTransactionRepository = typeof recurringTransactionRepository;
@@ -95,9 +96,18 @@ export const createRecurringTransactionService = (
   };
 
   // The schedule's anchor day follows whatever nextDueDate the user sets, so
-  // editing the date re-anchors the rule (see recurringSchedule.ts).
-  const withAnchorDay = (fields: RecurringTransactionInput) =>
-    fields.nextDueDate !== undefined ? { ...fields, anchorDay: new Date(fields.nextDueDate).getUTCDate() } : fields;
+  // moving the date re-anchors the rule (see recurringSchedule.ts). A date left
+  // as it was keeps the anchor it was clamped from: Feb 28 on a rule for the 31st.
+  const withAnchorDay = (fields: RecurringTransactionInput, existing?: RecurringTransactionDocument) => {
+    if (fields.nextDueDate === undefined && fields.frequency === undefined) return fields;
+    const due = new Date((fields.nextDueDate ?? existing?.nextDueDate)!);
+    const day = due.getUTCDate();
+    const keepsAnchor =
+      existing?.anchorDay != null &&
+      due.getTime() === existing.nextDueDate.getTime() &&
+      Math.min(existing.anchorDay, daysInMonth(due.getUTCFullYear(), due.getUTCMonth())) === day;
+    return keepsAnchor ? fields : { ...fields, anchorDay: day };
+  };
 
   const create = async (userId: Id, data: RecurringTransactionInput) => {
     const account = await assertOwnedRefs(userId, data);
@@ -107,14 +117,14 @@ export const createRecurringTransactionService = (
 
   const update = async (userId: Id, id: Id, data: RecurringTransactionInput) => {
     const newAccount = await assertOwnedRefs(userId, data);
+    const existing = await repository.findById(userId, id);
+    if (!existing) throw domainError("Recurring transaction not found", 404);
     let currency = newAccount?.currency;
     if (data.amount !== undefined && currency === undefined) {
-      const existing = await repository.findById(userId, id);
-      if (!existing) throw domainError("Recurring transaction not found", 404);
       currency = (await accountRepository.findById(userId, existing.accountId))?.currency ?? undefined;
       if (currency === undefined) throw domainError("Account not found", 404);
     }
-    const fields = withRoundedAmount(withAnchorDay(whitelist(data)), currency);
+    const fields = withRoundedAmount(withAnchorDay(whitelist(data), existing), currency);
     const updated = await repository.updateById(userId, id, fields as Partial<RecurringTransactionAttrs>);
     if (!updated) throw domainError("Recurring transaction not found", 404);
     return updated;
@@ -172,7 +182,7 @@ export const createRecurringTransactionService = (
             amount: rule.amount,
             date: dueDate,
             settled: rule.settled,
-            description: rule.description,
+            description: rule.description || rule.name,
           } as mongoose.AnyKeys<TransactionAttrs>, { session });
         });
       } finally {

@@ -58,6 +58,21 @@ describe('authenticate: session checks', () => {
     expect((await request(app).get('/me').set('Cookie', `token=${token}`)).status).toBe(401);
   });
 
+  it('rejects sessions from before a password change and accepts later ones', async () => {
+    process.env.JWT_SECRET ??= 'test-secret';
+    const changed = 1_800_000_000; // seconds
+    MockedUser.findById.mockReturnValue({
+      select: jest.fn().mockResolvedValue({ email: 'a@b.c', passwordChangedAt: new Date(changed * 1000) }),
+    } as unknown as ReturnType<typeof User.findById>);
+    const status = async (iat: number) => {
+      const token = jwt.sign({ id: 'u1', iat }, process.env.JWT_SECRET!);
+      return (await request(app).get('/me').set('Cookie', `token=${token}`)).status;
+    };
+
+    expect(await status(changed - 1)).toBe(401);
+    expect(await status(changed)).toBe(200);
+  });
+
   it('ignores an Authorization: Bearer header - the cookie is the only session', async () => {
     process.env.JWT_SECRET ??= 'test-secret';
     const token = jwt.sign({ id: 'u1' }, process.env.JWT_SECRET);

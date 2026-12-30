@@ -72,7 +72,8 @@ const toDate = (value: Date | string | undefined, field: string): Date => {
 // Validates a budget's full (merged) state and returns the stored shape:
 // recurring budgets get endDate and anchorDay derived from startDate and the
 // period, fixed ones keep their own endDate and lose the recurring fields.
-const normalize = (data: BudgetInput) => {
+// seriesAnchorDay overrides the start date's own day (see update).
+const normalize = (data: BudgetInput, seriesAnchorDay?: number | null) => {
   const type = data.type ?? "fixed";
   if (!(BUDGET_TYPES as readonly string[]).includes(type)) throw domainError("type must be 'fixed' or 'recurring'.", 400);
   if (!data.currency) throw domainError("currency is required.", 400);
@@ -87,7 +88,7 @@ const normalize = (data: BudgetInput) => {
     if (!period || !(RECURRENCE_PERIODS as readonly string[]).includes(period)) {
       throw domainError("Recurring budgets need a recurrencePeriod: weekly, monthly, quarterly or yearly.", 400);
     }
-    const anchorDay = startDate.getUTCDate();
+    const anchorDay = seriesAnchorDay ?? startDate.getUTCDate();
     return {
       type, amount, startDate, anchorDay,
       recurrencePeriod: period as RecurrencePeriod,
@@ -214,7 +215,13 @@ export const createBudgetService = (
       if (data.carryOver === undefined) merged.carryOver = false;
     }
 
-    const updateData: mongoose.UpdateQuery<BudgetAttrs> = { ...normalize(merged) };
+    // A series anchored to the 31st has a period starting on Feb 28. Unless the
+    // start date is moved, editing that period must not re-anchor the series to
+    // the 28th. A weekly series has no meaningful day of month to keep.
+    const sameStart = toDate(merged.startDate, "startDate").getTime() === existing.startDate.getTime();
+    const seriesAnchorDay = sameStart && existing.recurrencePeriod !== "weekly" ? existing.anchorDay : null;
+
+    const updateData: mongoose.UpdateQuery<BudgetAttrs> = { ...normalize(merged, seriesAnchorDay) };
     if (data.currency !== undefined) updateData.currency = data.currency;
 
     const updated = await budgetRepository.updateById(userId, budgetId, updateData);

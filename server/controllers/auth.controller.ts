@@ -95,6 +95,53 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
   res.status(200).json({ user });
 });
 
+const MAX_NAME_LENGTH = 50;
+
+export const updateName = asyncHandler(async (req, res) => {
+  const [firstName, lastName] = [req.body?.firstName, req.body?.lastName].map((name: unknown) =>
+    typeof name === "string" ? name.trim() : ""
+  );
+  if (!firstName || !lastName) {
+    return res.status(400).json({ message: "First and last name are required." });
+  }
+  if (firstName.length > MAX_NAME_LENGTH || lastName.length > MAX_NAME_LENGTH) {
+    return res.status(400).json({ message: `Names can have at most ${MAX_NAME_LENGTH} characters.` });
+  }
+
+  const user = await User.findByIdAndUpdate(req.user._id, { firstName, lastName }, { returnDocument: "after" });
+  if (!user) {
+    return res.status(404).json({ message: "User not found." });
+  }
+
+  res.status(200).json({ user });
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const currentPassword: unknown = req.body?.currentPassword;
+  const newPassword: unknown = req.body?.newPassword;
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string") {
+    return res.status(400).json({ message: "Current and new password are required." });
+  }
+  if (newPassword.length < 8) {
+    return res.status(400).json({ message: "Password must be at least 8 characters long." });
+  }
+
+  const user = await User.findById(req.user._id).select("+password");
+  // 400, not 401: the session itself is fine.
+  if (!user || !(await bcrypt.compare(currentPassword, user.password))) {
+    return res.status(400).json({ message: "The current password is wrong." });
+  }
+
+  const password = await bcrypt.hash(newPassword, 10);
+  // Whole seconds, like a token's `iat`, so the new token below stays valid.
+  const passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+  await User.updateOne({ _id: user._id }, { password, passwordChangedAt });
+
+  // Every older session ends (see authenticate); this one goes on.
+  generateTokenAndSetCookie(user._id, res);
+  res.status(200).json({ message: "Password changed." });
+});
+
 export const signOut = (req: Request, res: Response) => {
   res.clearCookie("token", {
     path: "/",
