@@ -134,28 +134,6 @@ export const createAccountService = (
 
   // Each account is converted and rounded to cents on its own, then the cents
   // are added - so the total always equals the sum of the per-account values.
-  const getTotalBalance = async (userId: Id, baseCurrency: string) => {
-    const accounts = await accountRepository.findByUser(userId);
-    if (accounts.length === 0) return null;
-
-    const balancesByAccount = await transactionRepository.aggregateBalancesByAccount(userId);
-    const converted = await Promise.all(
-      accounts.map(async (account) => {
-        const { balance, balanceAfterRP } = withBalance(account, balancesByAccount.get(account._id.toString()));
-        const [settled, afterRP] = await Promise.all([
-          currencyService.convertCurrency(balance, account.currency, baseCurrency),
-          currencyService.convertCurrency(balanceAfterRP, account.currency, baseCurrency),
-        ]);
-        return { settled, afterRP };
-      })
-    );
-
-    return {
-      totalBalance: fromCents(sumCents(converted.map((c) => toCents(c.settled)))),
-      totalAfterRP: fromCents(sumCents(converted.map((c) => toCents(c.afterRP)))),
-    };
-  };
-
   const getSummary = async (userId: Id, targetCurrency: string) => {
     const accounts = await accountRepository.findByUser(userId);
     if (accounts.length === 0) {
@@ -191,6 +169,12 @@ export const createAccountService = (
     const totalAfterRAndP = fromCents(sumCents(summary.map((s) => toCents(s.convertedWithRAndP))));
 
     return { accounts: summary, total, totalAfterRAndP };
+  };
+
+  // Just the totals of getSummary; null when the user has no accounts (404).
+  const getTotalBalance = async (userId: Id, targetCurrency: string) => {
+    const { accounts, total, totalAfterRAndP } = await getSummary(userId, targetCurrency);
+    return accounts.length === 0 ? null : { totalBalance: total, totalAfterRP: totalAfterRAndP };
   };
 
   return {

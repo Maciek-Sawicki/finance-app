@@ -1,5 +1,7 @@
 # Cashora
 
+[![CI](https://github.com/Maciek-Sawicki/finance-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Maciek-Sawicki/finance-app/actions/workflows/ci.yml)
+
 A personal finance management app for tracking accounts, transactions, budgets, and spending across multiple currencies.
 
 ## Tech Stack
