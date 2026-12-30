@@ -25,7 +25,7 @@ type NewTransfer = {
 };
 
 export const TransactionsService = {
-  getAll: async (params?: Record<string, any>): Promise<PaginatedResponse<Transaction>> => {
+  getAll: async (params?: Record<string, string | number | undefined>): Promise<PaginatedResponse<Transaction>> => {
     const res = await api.get("/transactions", { params });
     return res.data;
   },

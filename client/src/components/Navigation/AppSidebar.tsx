@@ -30,9 +30,7 @@ import { ModeToggle } from "../Theme/mode-toggle";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAccounts } from "@/contexts/AccountsContext";
 
-interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> { }
-
-export const AppSidebar: React.FC<AppSidebarProps> = (props) => {
+export const AppSidebar: React.FC<React.ComponentProps<typeof Sidebar>> = (props) => {
   const { user, loading } = useAuth();
   const { accounts } = useAccounts();
   const { pathname } = useLocation();

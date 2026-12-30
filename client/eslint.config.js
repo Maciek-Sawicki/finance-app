@@ -20,4 +20,10 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // These export a hook or variants next to their component. It only means that
+    // editing one reloads the page in development.
+    files: ['src/contexts/**', 'src/components/ui/**', 'src/components/Theme/theme-provider.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

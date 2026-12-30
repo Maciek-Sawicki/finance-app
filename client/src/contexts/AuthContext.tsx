@@ -1,12 +1,12 @@
 import React, { createContext, useEffect, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import api from "../lib/api";
-import type { AuthContextType, NewUser } from "../lib/types";
+import type { AuthContextType, NewUser, User } from "../lib/types";
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import api from "@/lib/api";
 import { useAuth } from "./AuthContext";
 
@@ -30,7 +30,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const saved = useRef<UserSettings | null>(null); // as the server has it
   const lastChange = useRef(0);
 
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     if (!user) return;
     try {
       const res = await api.get("/settings/me");
@@ -41,7 +41,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     if (!user) {
@@ -52,7 +52,7 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return;
     }
     fetchSettings();
-  }, [user]);
+  }, [user, fetchSettings]);
 
   // Shown at once, sent one after another so quick changes can't overtake each
   // other. Rejects when a change isn't saved, after going back to what is.
