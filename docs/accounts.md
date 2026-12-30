@@ -63,7 +63,7 @@ Get the user's default account (`isDefault: true`) with its balance.
 
 ## GET /total-balance
 
-Total balance across all accounts, converted into a single currency.
+Total balance across all accounts, converted into a single currency. Zero for a user without accounts.
 
 **Query params**
 | Param | Required | Description |

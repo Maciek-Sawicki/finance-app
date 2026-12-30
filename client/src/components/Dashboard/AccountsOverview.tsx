@@ -27,7 +27,9 @@ export function AccountsOverview({ summary, onRetry, className }: AccountsOvervi
     >
       {({ accounts: rows, currency }) =>
         rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No accounts yet</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            <Link to="/accounts" className="font-medium text-primary underline-offset-4 hover:underline">Add your first account</Link> to start.
+          </p>
         ) : (
           <ul className="-mx-2">
             {[...rows].sort((a, b) => b.convertedSettled - a.convertedSettled).map((row) => (

@@ -13,10 +13,12 @@ type PasswordFieldProps = {
   autoComplete: "current-password" | "new-password";
   hint?: string;
   error?: string;
+  required?: boolean;
+  minLength?: number;
 };
 
 /** A password that can be shown, so it doesn't have to be typed twice. */
-export function PasswordField({ id, label, value, onChange, autoComplete, hint, error }: PasswordFieldProps) {
+export function PasswordField({ id, label, value, onChange, autoComplete, hint, error, required, minLength }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   const note = error ?? hint;
   return (
@@ -28,6 +30,8 @@ export function PasswordField({ id, label, value, onChange, autoComplete, hint, 
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
           className="pr-10"
+          required={required}
+          minLength={minLength}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={Boolean(error)}

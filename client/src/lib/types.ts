@@ -8,13 +8,15 @@ export interface User {
   country: string
 }
 
+export type NewUser = Pick<User, "username" | "email" | "firstName" | "lastName" | "country"> & { password: string };
+
 export interface AuthContextType {
   user: User | null
-  signIn: (email: string, password: string) => Promise<void>
+  signIn: (login: string, password: string) => Promise<void>
   signOut: () => Promise<void>
   updateName: (firstName: string, lastName: string) => Promise<void>
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
-  signUp: (data: any) => Promise<any>;
+  signUp: (data: NewUser) => Promise<void>;
   loading: boolean
 }
 

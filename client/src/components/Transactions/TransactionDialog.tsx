@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AmountInput } from "@/components/AmountInput";
 import { DateField } from "@/components/DateField";
@@ -227,6 +228,12 @@ export function TransactionDialog({ open, onClose, onChanged, pageAccountId, tra
           <DialogTitle>{transaction ? "Edit transaction" : "Add transaction"}</DialogTitle>
           <DialogDescription className="sr-only">Enter the amount and pick a category.</DialogDescription>
         </DialogHeader>
+
+        {accounts.length === 0 && (
+          <p className="text-sm">
+            A transaction belongs to an account. <Link to="/accounts" onClick={onClose} className="font-medium text-primary underline-offset-4 hover:underline">Add your first account</Link>.
+          </p>
+        )}
 
         <form
           className="space-y-4"

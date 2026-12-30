@@ -203,13 +203,13 @@ describe('account.service', () => {
       expect(result).toEqual({ totalBalance: 150, totalAfterRP: 150 });
     });
 
-    it('returns null when the user has no accounts', async () => {
+    it('is zero when the user has no accounts yet', async () => {
       const accountRepository = createFakeAccountRepository();
       const transactionRepository = createFakeTransactionRepository();
       accountRepository.findByUser.mockResolvedValue([]);
       const service = createAccountService(accountRepository, transactionRepository, createFakeCurrencyService());
 
-      expect(await service.getTotalBalance('user1', 'USD')).toBeNull();
+      expect(await service.getTotalBalance('user1', 'USD')).toEqual({ totalBalance: 0, totalAfterRP: 0 });
     });
 
     it('throws for an unsupported currency', async () => {

@@ -44,6 +44,13 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   useEffect(() => {
+    if (!user) {
+      // Signed out: the next user must not see these.
+      saved.current = null;
+      setSettings(null);
+      setLoading(true);
+      return;
+    }
     fetchSettings();
   }, [user]);
 

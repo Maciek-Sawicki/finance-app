@@ -20,13 +20,16 @@ import SignIn from "../pages/SignIn";
 import SignUp from "../pages/SignUp";
 import Profile from "../pages/Profile";
 import PrivateRoute from "../components/PrivateRoute";
+import { AuthLayout } from "../layouts/AuthLayout";
 import { ProtectedLayout } from "../layouts/ProtectedLayout";
 
 
 const AppRouter: React.FC = () => (
   <Routes>
-    <Route path="/signin" element={<SignIn />} />
-    <Route path="/signup" element={<SignUp />} />
+    <Route element={<AuthLayout />}>
+      <Route path="/signin" element={<SignIn />} />
+      <Route path="/signup" element={<SignUp />} />
+    </Route>
 
     <Route
       path="/profile"
