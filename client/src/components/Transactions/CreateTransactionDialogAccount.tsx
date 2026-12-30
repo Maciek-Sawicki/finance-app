@@ -30,6 +30,7 @@ import { Switch } from "@/components/ui/switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import type { Account, Category } from "@/lib/types";
 import { Separator } from "@/components/ui/separator";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 type CreateTransactionDialogProps = {
   open: boolean;
@@ -55,7 +56,7 @@ export const CreateTransactionDialogAccount = ({
     categoryId: "",
     amount: "",
     description: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: localDateString(),
     exclude: false,
     settled: false,
   });
@@ -65,13 +66,6 @@ export const CreateTransactionDialogAccount = ({
   };
 
   const isValid = () => form.amount && form.categoryId;
-
-  const localDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
 
 
   const handleSubmit = async () => {
@@ -95,7 +89,7 @@ export const CreateTransactionDialogAccount = ({
       categoryId: "",
       amount: "",
       description: "",
-      date: new Date().toISOString().slice(0, 10),
+      date: localDateString(),
       exclude: false,
       settled: false,
     });
@@ -190,7 +184,7 @@ export const CreateTransactionDialogAccount = ({
                       className="w-full justify-between font-normal rounded"
                     >
                       {form.date
-                        ? new Date(form.date).toLocaleDateString()
+                        ? parseLocalDate(form.date).toLocaleDateString()
                         : "Select date"}
                       <ChevronDownIcon />
                     </Button>
@@ -201,7 +195,7 @@ export const CreateTransactionDialogAccount = ({
                   >
                     <Calendar
                       mode="single"
-                      selected={form.date ? new Date(form.date) : undefined}
+                      selected={form.date ? parseLocalDate(form.date) : undefined}
                       captionLayout="dropdown"
                       onSelect={(date) => {
                         if (date) handleChange("date", localDateString(date));

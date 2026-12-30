@@ -75,7 +75,16 @@ export const createExchangeRateService = (
     return roundMoney((amount / rateFrom) * rateTo);
   };
 
-  return { fetchAndSaveRates, getRates, getLatestDocument, convertCurrency };
+  // Fetches rates unless the latest stored ones are recent. Called at startup,
+  // so a fresh database doesn't fail every conversion until the 6-hourly cron.
+  const refreshIfStale = async (baseCurrency = "USD", maxAgeMs = DEFAULT_CACHE_TTL_MS): Promise<boolean> => {
+    const latest = await repository.findLatest({ base: baseCurrency });
+    if (latest && Date.now() - new Date(latest.createdAt).getTime() < maxAgeMs) return false;
+    await fetchAndSaveRates(baseCurrency);
+    return true;
+  };
+
+  return { fetchAndSaveRates, refreshIfStale, getRates, getLatestDocument, convertCurrency };
 };
 
 export type CurrencyService = ReturnType<typeof createExchangeRateService>;
@@ -83,6 +92,7 @@ export type CurrencyService = ReturnType<typeof createExchangeRateService>;
 const defaultService = createExchangeRateService(exchangeRateRepository);
 
 export const fetchAndSaveRates = defaultService.fetchAndSaveRates;
+export const refreshIfStale = defaultService.refreshIfStale;
 export const getRates = defaultService.getRates;
 export const getLatestDocument = defaultService.getLatestDocument;
 export const convertCurrency = defaultService.convertCurrency;

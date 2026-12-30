@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import { localDateString } from "@/lib/date";
 
 export type Rates = Record<string, number>;
 
@@ -11,7 +12,7 @@ interface RatesCache {
 
 export const RatesService = {
   getRates: async (): Promise<Rates> => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     const cacheStr = localStorage.getItem(LOCAL_STORAGE_KEY);
 
     if (cacheStr) {
@@ -59,7 +60,7 @@ export const RatesService = {
   refreshRates: async (): Promise<Rates> => {
     const res = await api.get("/rates");
     const rates: Rates = res.data.rates;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateString();
     localStorage.setItem(
       LOCAL_STORAGE_KEY,
       JSON.stringify({ rates, date: today })

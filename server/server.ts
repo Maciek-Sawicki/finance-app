@@ -2,7 +2,7 @@ import fs from "fs";
 import https from "https";
 
 import app from './app.js';
-import { fetchRatesJob } from "./cron/fetchRatesJob.js";
+import { fetchRatesJob, refreshRatesOnStartup } from "./cron/fetchRatesJob.js";
 import { startRecurringTransactionJob } from "./cron/recurringTransactionsJob.js";
 import { startBudgetRolloverJob } from "./cron/budgetRolloverJob.js";
 
@@ -17,9 +17,11 @@ const httpsOptions = {
 
 const httpsServer = https.createServer(httpsOptions, app);
 
-httpsServer.listen(PORT, () => {
+httpsServer.listen(PORT, async () => {
   console.log(`HTTPS server running on port ${PORT}`);
-  connectMongoDB();
+  await connectMongoDB(); // exits the process on failure
+
+  void refreshRatesOnStartup(); // logs its own errors, must not block startup
 
   fetchRatesJob();
   startRecurringTransactionJob();

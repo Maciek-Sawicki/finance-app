@@ -26,6 +26,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { Budget, Category } from "@/lib/types";
 import { currencies } from "@/lib/constants";
 import { CategoriesService } from "@/services/categories";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 type EditBudgetDialogProps = {
   budget: Budget | null;
@@ -147,16 +148,16 @@ export const EditBudgetDialog = ({
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full text-left">
                     {form.startDate
-                      ? new Date(form.startDate).toLocaleDateString()
+                      ? parseLocalDate(form.startDate).toLocaleDateString()
                       : "Select date"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0">
                   <Calendar
                     mode="single"
-                    selected={form.startDate ? new Date(form.startDate) : undefined}
+                    selected={form.startDate ? parseLocalDate(form.startDate) : undefined}
                     onSelect={(date) =>
-                      handleChange("startDate", date?.toISOString())
+                      handleChange("startDate", date && localDateString(date))
                     }
                   />
                 </PopoverContent>
@@ -169,15 +170,15 @@ export const EditBudgetDialog = ({
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full text-left">
                     {form.endDate
-                      ? new Date(form.endDate).toLocaleDateString()
+                      ? parseLocalDate(form.endDate).toLocaleDateString()
                       : "Select date"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0">
                   <Calendar
                     mode="single"
-                    selected={form.endDate ? new Date(form.endDate) : undefined}
-                    onSelect={(date) => handleChange("endDate", date?.toISOString())}
+                    selected={form.endDate ? parseLocalDate(form.endDate) : undefined}
+                    onSelect={(date) => handleChange("endDate", date && localDateString(date))}
                   />
                 </PopoverContent>
               </Popover>

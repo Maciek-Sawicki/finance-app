@@ -12,6 +12,7 @@ import { CustomIntervalEditor } from "./CustomIntervalEditor";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { ChevronDownIcon } from "lucide-react";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 interface Props {
   open: boolean;
@@ -29,19 +30,12 @@ export const CreateRecurringTransactionDialog: React.FC<Props> = ({ open, onClos
     categoryId: "",
     amount: "",
     frequency: "monthly",
-    nextDueDate: new Date().toISOString().slice(0, 10),
+    nextDueDate: localDateString(),
     customInterval: {},
     isActive: true,
   });
 
   const [openDate, setOpenDate] = useState(false);
-
-  const localDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
 
   const handleChange = (field: string, val: any) =>
     setForm((prev: any) => ({ ...prev, [field]: val }));
@@ -139,7 +133,7 @@ export const CreateRecurringTransactionDialog: React.FC<Props> = ({ open, onClos
               <PopoverTrigger asChild>
                 <Button variant="outline" className="w-full justify-between font-normal rounded">
                   {form.nextDueDate
-                    ? new Date(form.nextDueDate).toLocaleDateString()
+                    ? parseLocalDate(form.nextDueDate).toLocaleDateString()
                     : "Select date"}
                   <ChevronDownIcon />
                 </Button>
@@ -147,7 +141,7 @@ export const CreateRecurringTransactionDialog: React.FC<Props> = ({ open, onClos
               <PopoverContent className="w-auto overflow-hidden p-0" align="start">
                 <Calendar
                   mode="single"
-                  selected={form.nextDueDate ? new Date(form.nextDueDate) : undefined}
+                  selected={form.nextDueDate ? parseLocalDate(form.nextDueDate) : undefined}
                   captionLayout="dropdown"
                   onSelect={(date) => {
                     if (date) handleChange("nextDueDate", localDateString(date));

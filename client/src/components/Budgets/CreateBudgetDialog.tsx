@@ -25,6 +25,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { ChevronDownIcon } from "lucide-react";
 import type { Category, Budget } from "@/lib/types";
 import { currencies } from "@/lib/constants";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 type CreateBudgetDialogProps = {
   open: boolean;
@@ -43,8 +44,8 @@ export const CreateBudgetDialog = ({
     categoryId: undefined,
     amount: 0,
     currency: "USD",
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: new Date().toISOString().slice(0, 10),
+    startDate: localDateString(),
+    endDate: localDateString(),
     type: "fixed",
     carryOver: false,
     status: "active",
@@ -69,8 +70,8 @@ export const CreateBudgetDialog = ({
       categoryId: undefined,
       amount: 0,
       currency: "USD",
-      startDate: new Date().toISOString().slice(0, 10),
-      endDate: new Date().toISOString().slice(0, 10),
+      startDate: localDateString(),
+      endDate: localDateString(),
       type: "fixed",
       carryOver: false,
       status: "active",
@@ -78,13 +79,6 @@ export const CreateBudgetDialog = ({
   };
 
   const filteredCategories = categories.filter((c) => c.type === "expense");
-
-  const localDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
@@ -153,14 +147,14 @@ export const CreateBudgetDialog = ({
               <Popover open={openStart} onOpenChange={setOpenStart}>
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-between">
-                    {form.startDate ? new Date(form.startDate).toLocaleDateString() : "Select date"}
+                    {form.startDate ? parseLocalDate(form.startDate).toLocaleDateString() : "Select date"}
                     <ChevronDownIcon />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
                     mode="single"
-                    selected={form.startDate ? new Date(form.startDate) : undefined}
+                    selected={form.startDate ? parseLocalDate(form.startDate) : undefined}
                     onSelect={(date) => {
                       if (date) handleChange("startDate", localDateString(date));
                       setOpenStart(false);
@@ -175,14 +169,14 @@ export const CreateBudgetDialog = ({
               <Popover open={openEnd} onOpenChange={setOpenEnd}>
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-full justify-between">
-                    {form.endDate ? new Date(form.endDate).toLocaleDateString() : "Select date"}
+                    {form.endDate ? parseLocalDate(form.endDate).toLocaleDateString() : "Select date"}
                     <ChevronDownIcon />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
                     mode="single"
-                    selected={form.endDate ? new Date(form.endDate) : undefined}
+                    selected={form.endDate ? parseLocalDate(form.endDate) : undefined}
                     onSelect={(date) => {
                       if (date) handleChange("endDate", localDateString(date));
                       setOpenEnd(false);

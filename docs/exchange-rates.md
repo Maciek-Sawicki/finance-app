@@ -2,7 +2,7 @@
 
 Base path: `/api/rates`
 
-All endpoints here are **public** (no auth required) — rate limited instead (60 requests/min per IP for the reads below). Rates are based on USD and refreshed automatically every 6 hours by a cron job (`fetchRatesJob`), guarded by a distributed lock so only one server instance runs it.
+All endpoints here are **public** (no auth required) — rate limited instead (60 requests/min per IP for the reads below). Rates are based on USD and refreshed automatically every 6 hours by a cron job (`fetchRatesJob`), guarded by a distributed lock so only one server instance runs it. On startup the server also fetches them if the latest stored rates are missing or older than 6 hours (fresh database, or downtime over a scheduled run).
 
 ---
 

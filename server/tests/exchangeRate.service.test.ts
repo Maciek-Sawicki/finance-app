@@ -22,6 +22,26 @@ const createFakeRepository = (): ExchangeRateRepository =>
 describe('exchangeRate.service', () => {
   afterEach(() => jest.clearAllMocks());
 
+  describe('refreshIfStale', () => {
+    const apiResponse = { data: { base: 'USD', date: '2026-12-30', rates: { USD: 1, PLN: 4 } } };
+
+    it.each([
+      ['no rates are stored', null, true],
+      ['the latest rates are older than maxAge', { createdAt: new Date(Date.now() - 7 * 3600_000) }, true],
+      ['the latest rates are recent', { createdAt: new Date(Date.now() - 3600_000) }, false],
+    ])('fetches when %s', async (_label, latest, shouldFetch) => {
+      const repository = createFakeRepository();
+      repository.findLatest.mockResolvedValue(latest as unknown as LatestDoc);
+      repository.insertRates.mockResolvedValue({} as unknown as InsertedDoc);
+      mockedAxios.get.mockResolvedValue(apiResponse);
+      const service = createExchangeRateService(repository);
+
+      expect(await service.refreshIfStale('USD')).toBe(shouldFetch);
+      expect(repository.findLatest).toHaveBeenCalledWith({ base: 'USD' });
+      expect(mockedAxios.get).toHaveBeenCalledTimes(shouldFetch ? 1 : 0);
+    });
+  });
+
   describe('convertCurrency', () => {
     it('converts an amount using the latest stored rates', async () => {
       const repository = createFakeRepository();

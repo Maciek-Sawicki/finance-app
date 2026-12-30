@@ -33,6 +33,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import type { Account, Category } from "@/lib/types";
 import { RatesService } from "@/services/rates";
 import { Separator } from "@/components/ui/separator";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 type CreateTransactionDialogProps = {
   open: boolean;
@@ -62,7 +63,7 @@ export const CreateTransactionDialog = ({
     toAmount: "",
     customToAmount: "",
     description: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: localDateString(),
     exclude: false,
     settled: false,
   });
@@ -111,13 +112,6 @@ export const CreateTransactionDialog = ({
     return form.accountId && form.amount && form.categoryId;
   };
 
-  const localDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
 
   const handleSubmit = async () => {
     if (!isValid()) return;
@@ -160,7 +154,7 @@ export const CreateTransactionDialog = ({
       toAmount: "",
       customToAmount: "",
       description: "",
-      date: new Date().toISOString().slice(0, 10),
+      date: localDateString(),
       exclude: false,
       settled: false,
     });
@@ -264,14 +258,14 @@ export const CreateTransactionDialog = ({
                           variant="outline"
                           className="w-full justify-between font-normal rounded"
                         >
-                          {form.date ? new Date(form.date).toLocaleDateString() : "Select date"}
+                          {form.date ? parseLocalDate(form.date).toLocaleDateString() : "Select date"}
                           <ChevronDownIcon />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
                         <Calendar
                           mode="single"
-                          selected={form.date ? new Date(form.date) : undefined}
+                          selected={form.date ? parseLocalDate(form.date) : undefined}
                           captionLayout="dropdown"
                           onSelect={(date) => {
                             if (date) handleChange("date", localDateString(date));
@@ -353,14 +347,14 @@ export const CreateTransactionDialog = ({
                           variant="outline"
                           className="w-full justify-between font-normal rounded"
                         >
-                          {form.date ? new Date(form.date).toLocaleDateString() : "Select date"}
+                          {form.date ? parseLocalDate(form.date).toLocaleDateString() : "Select date"}
                           <ChevronDownIcon />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
                         <Calendar
                           mode="single"
-                          selected={form.date ? new Date(form.date) : undefined}
+                          selected={form.date ? parseLocalDate(form.date) : undefined}
                           captionLayout="dropdown"
                           onSelect={(date) => {
                             if (date) handleChange("date", localDateString(date));

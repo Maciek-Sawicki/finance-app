@@ -26,6 +26,7 @@ import { Switch } from "@/components/ui/switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Separator } from "@/components/ui/separator";
 import type { Account, Category, Transaction } from "@/lib/types";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 type EditTransactionDialogProps = {
   open: boolean;
@@ -51,7 +52,7 @@ export const EditTransactionDialog = ({
     categoryId: null,
     amount: "",
     description: "",
-    date: new Date().toISOString().slice(0, 10),
+    date: localDateString(),
     exclude: false,
     settled: false,
   });
@@ -98,13 +99,6 @@ export const EditTransactionDialog = ({
     };
     await onSave(transaction._id, payload);
     onClose();
-  };
-
-  const localDateString = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
   };
 
   const filteredCategories = categories.filter((c) => c.type === tab);
@@ -191,14 +185,14 @@ export const EditTransactionDialog = ({
                     variant="outline"
                     className="w-full justify-between font-normal"
                   >
-                    {form.date ? new Date(form.date).toLocaleDateString() : "Select date"}
+                    {form.date ? parseLocalDate(form.date).toLocaleDateString() : "Select date"}
                     <ChevronDownIcon />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
                   <Calendar
                     mode="single"
-                    selected={form.date ? new Date(form.date) : undefined}
+                    selected={form.date ? parseLocalDate(form.date) : undefined}
                     onSelect={(date) => {
                       if (date) handleChange("date", localDateString(date));
                       setOpenDate(false);

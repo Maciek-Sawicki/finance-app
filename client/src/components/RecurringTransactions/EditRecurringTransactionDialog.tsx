@@ -13,6 +13,7 @@ import type { RecurringTransaction } from "@/lib/types";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
+import { localDateString, parseLocalDate } from "@/lib/date";
 
 const formatLocalDate = (dateStr?: string) => {
   if (!dateStr) return "Select date";
@@ -37,7 +38,7 @@ export const EditRecurringTransactionDialog: React.FC<Props> = ({ open, onClose,
     categoryId: "",
     amount: "",
     frequency: "monthly",
-    nextDueDate: new Date().toISOString().slice(0, 10),
+    nextDueDate: localDateString(),
     customInterval: {},
     isActive: true,
   });
@@ -164,8 +165,8 @@ export const EditRecurringTransactionDialog: React.FC<Props> = ({ open, onClose,
               <PopoverContent className="w-auto p-0">
                 <Calendar
                   mode="single"
-                  selected={form.nextDueDate ? new Date(form.nextDueDate) : undefined}
-                  onSelect={date => handleChange("nextDueDate", date?.toISOString().slice(0, 10))}
+                  selected={form.nextDueDate ? parseLocalDate(form.nextDueDate) : undefined}
+                  onSelect={date => handleChange("nextDueDate", date && localDateString(date))}
                 />
               </PopoverContent>
             </Popover>

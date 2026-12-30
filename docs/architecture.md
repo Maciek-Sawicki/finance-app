@@ -46,7 +46,7 @@ Deleting an account soft-deletes only that account's own legs. The other account
 
 ## Cron jobs
 
-`cron/fetchRatesJob.ts` (exchange rates, every 6h) and `cron/recurringTransactionsJob.ts` (due recurring transactions, every 10 min) both run under `cron/withLock.ts`, a Mongo-native distributed lock (`CronLock` collection, TTL-based). This exists so running multiple server instances doesn't create duplicate recurring transactions or hammer the external rates API — only one instance's tick actually executes per interval; the rest see the lock is held and skip.
+`cron/fetchRatesJob.ts` (exchange rates, every 6h, plus a fetch at startup when the stored rates are missing or stale) and `cron/recurringTransactionsJob.ts` (due recurring transactions, every 10 min) both run under `cron/withLock.ts`, a Mongo-native distributed lock (`CronLock` collection, TTL-based). This exists so running multiple server instances doesn't create duplicate recurring transactions or hammer the external rates API — only one instance's tick actually executes per interval; the rest see the lock is held and skip.
 
 `cron/budgetRolloverJob.ts` (hourly, same lock) calls `budget.service.ts`'s `rollOverDue()`, which creates the next period of every recurring budget whose last day is over. It uses the same per-step Mongo transaction plus compare-and-swap pattern (`markRolledOver`) described below.
 
