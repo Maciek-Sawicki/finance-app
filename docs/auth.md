@@ -24,7 +24,7 @@ Register a new user. Runs as a single database transaction — creates the user,
 }
 ```
 
-`password` must be at least 8 characters. `country` is optional (defaults to `"US"`).
+`password` must be at least 8 characters. `country` is optional (defaults to `"US"`) and sets the new user's number format and main currency.
 
 **Response `201`**
 ```json

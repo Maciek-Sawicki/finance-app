@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useUserSettings } from "@/contexts/UserSettingsContext";
 import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import type { Account } from "@/lib/types";
 import { accountTypes, accountIcons, currencies } from "@/lib/constants";
@@ -40,10 +41,11 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
     description: "",
     type: "",
     icon: "",
-    currency: "USD",
     balanceStr: "",
   });
 
+  const { settings } = useUserSettings();
+  const currency = form.currency ?? settings?.defaultCurrency ?? "USD";
   const { parseAmount } = useCurrencyFormatter();
   const startingBalance = form.balanceStr ? parseAmount(form.balanceStr) : 0;
   const [saving, setSaving] = useState(false);
@@ -69,7 +71,7 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
       type: form.type,
       icon: form.icon,
       description: form.description,
-      currency: form.currency,
+      currency,
       startingBalance,
       isDefault: form.isDefault ?? false,
     };
@@ -91,7 +93,6 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
       description: "",
       type: "",
       icon: "",
-      currency: "USD",
       balanceStr: "",
     });
   };
@@ -154,7 +155,7 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
 
           <div>
             <Label>Currency</Label>
-            <Select value={form.currency ?? "USD"} onValueChange={(v) => handleChange("currency", v)}>
+            <Select value={currency} onValueChange={(v) => handleChange("currency", v)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select currency" />
               </SelectTrigger>
@@ -172,7 +173,7 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
             <Label htmlFor="account-balance">Starting Balance</Label>
             <AmountInput
               id="account-balance"
-              currency={form.currency}
+              currency={currency}
               value={form.balanceStr ?? ""}
               onChange={(value) => handleChange("balanceStr", value)}
             />

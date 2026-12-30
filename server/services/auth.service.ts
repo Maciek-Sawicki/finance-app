@@ -47,7 +47,7 @@ export const createAuthService = (mongooseInstance: MongooseSessionFactory = mon
             userId: newUser._id,
             country: data.country || "US",
             locale: countryConfig[data.country || "US"]?.locale ?? "en-US",
-            defaultCurrency: "USD",
+            defaultCurrency: countryConfig[data.country || "US"]?.currency ?? "USD",
             favoriteCurrencies: [],
             theme: "system",
           }],
