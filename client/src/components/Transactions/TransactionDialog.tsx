@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { AmountInput } from "@/components/AmountInput";
 import { DateField } from "@/components/DateField";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { CategoryChips } from "@/components/Transactions/CategoryChips";
@@ -34,26 +35,25 @@ const DAYS = [
 const LAST_ACCOUNT_KEY = "last-account";
 const HISTORY = 100; // recent transactions that order the categories and complete descriptions
 
-/** "12,50" and "1 200.5" as people type them; NaN when it isn't a number. */
-const parseAmount = (value: string) => (value.trim() ? Number(value.replace(/\s/g, "").replace(",", ".")) : NaN);
-
 const dayBefore = (today = new Date()) => localDateString(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
 
 const emptyEntry = { amount: "", received: "", categoryId: "", autoCategory: false, description: "", settled: true, exclude: false };
 
-type AddTransactionDialogProps = {
+type TransactionDialogProps = {
   open: boolean;
   onClose: () => void;
-  /** After adding or undoing, so the page behind can reload. */
+  /** After saving or undoing, so the page behind can reload. */
   onChanged: () => void;
   /** The account whose page is open; otherwise the last used one is preselected. */
   pageAccountId?: string;
+  /** The transaction to edit, never a transfer; a new one is added when left out. */
+  transaction?: Transaction | null;
 };
 
-export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }: AddTransactionDialogProps) {
+export function TransactionDialog({ open, onClose, onChanged, pageAccountId, transaction }: TransactionDialogProps) {
   const { accounts } = useAccounts();
   const { categories } = useCategories();
-  const { formatMoney } = useCurrencyFormatter();
+  const { formatMoney, parseAmount, toAmountText } = useCurrencyFormatter();
   const [type, setType] = useState<FormType>("expense");
   const [entry, setEntry] = useState(emptyEntry);
   const [pickedAccount, setPickedAccount] = useState("");
@@ -70,23 +70,38 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
 
   useEffect(() => {
     if (!open) return;
-    setType("expense");
-    setEntry(emptyEntry);
-    setPickedAccount("");
+    const date = transaction?.date.slice(0, 10) ?? localDateString();
+    setType(transaction?.type === "income" ? "income" : "expense");
+    setEntry(
+      transaction
+        ? {
+            ...emptyEntry,
+            amount: toAmountText(transaction.amount, transaction.accountId?.currency ?? "USD"),
+            categoryId: transaction.categoryId?._id ?? "",
+            description: transaction.description ?? "",
+            settled: transaction.settled,
+            exclude: transaction.exclude ?? false,
+          }
+        : emptyEntry
+    );
+    setPickedAccount(transaction?.accountId?._id ?? "");
     setToAccountId("");
-    setDay("today");
-    setOtherDate(localDateString());
-    setShowOptions(false);
+    setDay(date === localDateString() ? "today" : date === dayBefore() ? "yesterday" : "other");
+    setOtherDate(date);
+    setShowOptions(Boolean(transaction && (!transaction.settled || transaction.exclude)));
     // Only makes the form quicker to fill in, so it works without it.
     TransactionsService.getLastTransactions(HISTORY)
       .then((data) => setHistory(data.filter((t) => !t.transferId)))
       .catch((err) => console.error("Error loading recent transactions:", err));
+    // Only when it opens: a refresh in the background must not undo typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const account =
-    [pickedAccount, pageAccountId, localStorage.getItem(LAST_ACCOUNT_KEY)].map((id) => accounts.find((a) => a._id === id)).find(Boolean) ??
-    accounts.find((a) => a.isDefault) ??
-    accounts[0];
+  const account = transaction
+    ? accounts.find((a) => a._id === pickedAccount)
+    : [pickedAccount, pageAccountId, localStorage.getItem(LAST_ACCOUNT_KEY)].map((id) => accounts.find((a) => a._id === id)).find(Boolean) ??
+      accounts.find((a) => a.isDefault) ??
+      accounts[0];
   const toAccount = accounts.find((a) => a._id === toAccountId && a._id !== account?._id);
   const amount = parseAmount(entry.amount);
   const received = parseAmount(entry.received);
@@ -112,8 +127,11 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || (uses.get(b._id) ?? 0) - (uses.get(a._id) ?? 0));
   const descriptions = [...new Set(history.filter((t) => t.type === type && t.description).map((t) => t.description!))];
 
+  // An imported transaction may still have no category; it can be edited without picking one.
+  const categoryOptional = transaction && !transaction.categoryId && transaction.type === type;
   const valid =
-    amount > 0 && account && (type === "transfer" ? toAccount && (!entry.received || received > 0) : entry.categoryId);
+    amount > 0 && account &&
+    (type === "transfer" ? toAccount && (!entry.received || received > 0) : entry.categoryId || categoryOptional);
 
   // A description used before brings its category along, unless one was picked by hand.
   const changeDescription = (description: string) => {
@@ -128,37 +146,40 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
     if (!valid || saving) return;
     const date = day === "today" ? localDateString() : day === "yesterday" ? dayBefore() : otherDate;
     const description = entry.description.trim();
+    const fields = { amount, description, date, accountId: account._id, settled: entry.settled, exclude: entry.exclude };
     setSaving(true);
-    let id: string;
+    let id = "";
     try {
-      id =
-        type === "transfer"
-          ? await TransactionsService.createTransfer({
-              fromAccountId: account._id,
-              toAccountId: toAccount!._id,
-              amount,
-              // Left out, the server converts at its own rate.
-              ...(converts && entry.received && { toAmount: received }),
-              description,
-              date,
-            })
-          : await TransactionsService.create({
-              type, amount, description, date,
-              accountId: account._id,
-              categoryId: entry.categoryId,
-              settled: entry.settled,
-              exclude: entry.exclude,
-            });
+      if (transaction) {
+        await TransactionsService.update(transaction._id, { ...fields, type, ...(entry.categoryId && { categoryId: entry.categoryId }) });
+      } else {
+        id =
+          type === "transfer"
+            ? await TransactionsService.createTransfer({
+                fromAccountId: account._id,
+                toAccountId: toAccount!._id,
+                amount,
+                // Left out, the server converts at its own rate.
+                ...(converts && entry.received && { toAmount: received }),
+                description,
+                date,
+              })
+            : await TransactionsService.create({ ...fields, type, categoryId: entry.categoryId });
+      }
     } catch (err) {
-      console.error("Error adding transaction:", err);
-      toast.error("Could not add it. Try again.");
+      console.error("Error saving transaction:", err);
+      toast.error(transaction ? "Could not save it. Try again." : "Could not add it. Try again.");
       return; // keep the dialog open with what was typed
     } finally {
       setSaving(false);
     }
 
-    localStorage.setItem(LAST_ACCOUNT_KEY, account._id);
     onChanged();
+    if (transaction) {
+      toast.success("Transaction saved");
+      return onClose();
+    }
+    localStorage.setItem(LAST_ACCOUNT_KEY, account._id);
     toast.success(`${type === "transfer" ? "Transfer" : type === "income" ? "Income" : "Expense"} of ${formatMoney(amount, account.currency)} added`, {
       action: {
         label: "Undo",
@@ -203,7 +224,7 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
         }}
       >
         <DialogHeader>
-          <DialogTitle>Add transaction</DialogTitle>
+          <DialogTitle>{transaction ? "Edit transaction" : "Add transaction"}</DialogTitle>
           <DialogDescription className="sr-only">Enter the amount and pick a category.</DialogDescription>
         </DialogHeader>
 
@@ -216,7 +237,7 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
         >
           <SegmentedControl
             label="Type"
-            options={TYPES}
+            options={transaction ? TYPES.filter((t) => t.value !== "transfer") : TYPES}
             value={type}
             onChange={(next) => {
               if (next === type) return;
@@ -226,14 +247,13 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
           />
 
           <div className="flex items-baseline gap-2 border-b pb-1 transition-colors focus-within:border-primary">
-            <input
+            <AmountInput
+              plain
               ref={amountRef}
               aria-label="Amount"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
+              currency={account?.currency}
               value={entry.amount}
-              onChange={(e) => set({ amount: e.target.value })}
+              onChange={(value) => set({ amount: value })}
               className="w-full min-w-0 bg-transparent text-4xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-muted-foreground/50"
             />
             <span className="text-lg text-muted-foreground">{account?.currency}</span>
@@ -249,13 +269,12 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
               {converts && (
                 <div>
                   <Label htmlFor="add-received">Received ({toAccount.currency})</Label>
-                  <Input
+                  <AmountInput
                     id="add-received"
-                    inputMode="decimal"
-                    autoComplete="off"
+                    currency={toAccount.currency}
                     placeholder={estimate === null ? "At today's rate" : `About ${formatMoney(estimate, toAccount.currency)}`}
                     value={entry.received}
-                    onChange={(e) => set({ received: e.target.value })}
+                    onChange={(value) => set({ received: value })}
                   />
                 </div>
               )}
@@ -311,12 +330,14 @@ export function AddTransactionDialog({ open, onClose, onChanged, pageAccountId }
             ))}
 
           <DialogFooter className="flex-row gap-2 max-sm:*:flex-1 sm:space-x-0">
-            <Button type="button" variant="outline" disabled={!valid || saving} onClick={() => save(true)}>
-              Add and next
-            </Button>
+            {!transaction && (
+              <Button type="button" variant="outline" disabled={!valid || saving} onClick={() => save(true)}>
+                Add and next
+              </Button>
+            )}
             <Button type="submit" disabled={!valid || saving}>
               {saving && <Spinner />}
-              Add
+              {transaction ? "Save" : "Add"}
             </Button>
           </DialogFooter>
         </form>

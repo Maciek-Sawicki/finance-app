@@ -42,7 +42,7 @@ export const TransactionsService = {
     const res = await api.post("/transactions", transaction);
     return res.data.transaction._id;
   },
-  update: async (id: string, transaction: Partial<Transaction>): Promise<Transaction> => {
+  update: async (id: string, transaction: Partial<NewTransaction>): Promise<Transaction> => {
     const res = await api.put(`/transactions/${id}`, transaction);
     return res.data;
   },

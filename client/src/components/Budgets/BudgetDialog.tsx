@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AmountInput } from "@/components/AmountInput";
 import { DateField } from "@/components/DateField";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,12 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { useCategories } from "@/contexts/CategoriesContext";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
+import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import { currencies } from "@/lib/constants";
 import { localDateString } from "@/lib/date";
 import type { Budget } from "@/lib/types";
@@ -40,11 +41,11 @@ const currentPeriodStart = (repeats: Repeats, today = new Date()) => {
   return localDateString(new Date(year, month, 1));
 };
 
-const initialForm = (budget: Budget | undefined, defaultCurrency: string) => {
+const initialForm = (budget: Budget | undefined, defaultCurrency: string, amount: string) => {
   const today = new Date();
   return {
     categoryId: "",
-    amount: budget ? String(budget.amount) : "",
+    amount,
     currency: budget?.currency ?? defaultCurrency,
     repeats: (budget ? (budget.recurrencePeriod ?? "never") : "monthly") as Repeats,
     startDate: budget?.startDate.slice(0, 10) ?? currentPeriodStart("monthly"),
@@ -65,23 +66,25 @@ export function BudgetDialog({ open, onClose, onSaved, budget }: BudgetDialogPro
   const { categories } = useCategories();
   const { settings } = useUserSettings();
   const defaultCurrency = settings?.defaultCurrency ?? "USD";
-  const [form, setForm] = useState(() => initialForm(budget, defaultCurrency));
+  const { parseAmount, toAmountText } = useCurrencyFormatter();
+  const savedAmount = budget ? toAmountText(budget.amount, budget.currency) : "";
+  const [form, setForm] = useState(() => initialForm(budget, defaultCurrency, savedAmount));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (open) setForm(initialForm(budget, defaultCurrency));
-  }, [open, budget, defaultCurrency]);
+    if (open) setForm(initialForm(budget, defaultCurrency, savedAmount));
+  }, [open, budget, defaultCurrency, savedAmount]);
 
   const set = (change: Partial<typeof form>) => setForm((previous) => ({ ...previous, ...change }));
 
   const recurring = form.repeats !== "never";
   const datesValid = recurring || form.endDate >= form.startDate;
-  const valid = (budget || form.categoryId) && Number(form.amount) > 0 && datesValid;
+  const valid = (budget || form.categoryId) && parseAmount(form.amount) > 0 && datesValid;
 
   const handleSubmit = async () => {
     // The API works out a repeating budget's end date itself, and allows carry-over only there.
     const data = {
-      amount: Number(form.amount),
+      amount: parseAmount(form.amount),
       currency: form.currency,
       startDate: form.startDate,
       ...(form.repeats === "never"
@@ -139,15 +142,7 @@ export function BudgetDialog({ open, onClose, onSaved, budget }: BudgetDialogPro
           <div className="grid grid-cols-[1fr_7rem] gap-3">
             <div>
               <Label htmlFor="budget-amount">Limit</Label>
-              <Input
-                id="budget-amount"
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={form.amount}
-                onChange={(e) => set({ amount: e.target.value })}
-              />
+              <AmountInput id="budget-amount" currency={form.currency} value={form.amount} onChange={(amount) => set({ amount })} />
             </div>
             <div>
               <Label htmlFor="budget-currency">Currency</Label>

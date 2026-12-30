@@ -3,7 +3,7 @@ import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { LoadError, type Loadable } from "@/components/Dashboard/DashboardCard";
-import { EditTransactionDialog } from "@/components/Transactions/EditTransactionDialog";
+import { TransactionDialog } from "@/components/Transactions/TransactionDialog";
 import { TransactionRow, TransactionRowsSkeleton } from "@/components/Transactions/TransactionRow";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -219,17 +219,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
         </>
       )}
 
-      <EditTransactionDialog
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        transaction={editing}
-        categories={categories}
-        onSave={async (id, data) => {
-          await TransactionsService.update(id, data);
-          toast.success("Transaction saved");
-          onChanged();
-        }}
-      />
+      <TransactionDialog open={editOpen} onClose={() => setEditOpen(false)} onChanged={onChanged} transaction={editing} />
       <ConfirmDelete
         open={deleteOpen}
         onOpenChange={setDeleteOpen}

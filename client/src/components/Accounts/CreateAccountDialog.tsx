@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { AmountInput } from "@/components/AmountInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import type { Account } from "@/lib/types";
 import { accountTypes, accountIcons, currencies } from "@/lib/constants";
 import { Spinner } from "@/components/ui/spinner";
@@ -42,13 +44,15 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
     balanceStr: "",
   });
 
+  const { parseAmount } = useCurrencyFormatter();
+  const startingBalance = form.balanceStr ? parseAmount(form.balanceStr) : 0;
   const [saving, setSaving] = useState(false);
 
   const isFormValid =
     !!form.name &&
     !!form.type &&
     !!form.icon &&
-    !isNaN(Number(form.balanceStr || "0"));
+    !isNaN(startingBalance);
 
   const handleChange = (field: keyof Account | "balanceStr", value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -60,15 +64,13 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
       return;
     }
 
-    const startingBalance = parseFloat(form.balanceStr || "0");
-
     const dataToSave: Partial<Account> = {
       name: form.name,
       type: form.type,
       icon: form.icon,
       description: form.description,
       currency: form.currency,
-      startingBalance: isNaN(startingBalance) ? 0 : startingBalance,
+      startingBalance,
       isDefault: form.isDefault ?? false,
     };
 
@@ -167,17 +169,12 @@ export const CreateAccountDialog = ({ open, onClose, onSave }: CreateAccountDial
           </div>
 
           <div>
-            <Label>Starting Balance</Label>
-            <Input
-              type="text"
+            <Label htmlFor="account-balance">Starting Balance</Label>
+            <AmountInput
+              id="account-balance"
+              currency={form.currency}
               value={form.balanceStr ?? ""}
-              placeholder="0.00"
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value === "" || /^-?[0-9]*\.?[0-9]*$/.test(value)) {
-                  handleChange("balanceStr", value);
-                }
-              }}
+              onChange={(value) => handleChange("balanceStr", value)}
             />
             <p className="mt-1 text-sm text-muted-foreground">
               Use a minus for money you owe, like a credit card or a loan.

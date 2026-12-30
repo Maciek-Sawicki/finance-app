@@ -71,7 +71,7 @@ describe('auth.service.signUp', () => {
     await service.signUp({ ...signUpInput, country: 'PL' });
 
     const [[settingsDocs]] = MockedSettings.create.mock.calls;
-    expect(settingsDocs).toEqual([expect.objectContaining({ country: 'PL' })]);
+    expect(settingsDocs).toEqual([expect.objectContaining({ country: 'PL', locale: 'pl-PL' })]);
   });
 
   // Regression test for a real gap: category seeding used to swallow its own

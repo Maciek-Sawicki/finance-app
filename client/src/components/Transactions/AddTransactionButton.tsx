@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { useMatch } from "react-router-dom";
-import { AddTransactionDialog } from "@/components/Transactions/AddTransactionDialog";
+import { TransactionDialog } from "@/components/Transactions/TransactionDialog";
 import { Button } from "@/components/ui/button";
 
 /** On every page: in the top bar, or in the thumb's reach on phones. The N key opens it too. */
@@ -34,7 +34,7 @@ export function AddTransactionButton({ onChanged }: { onChanged: () => void }) {
         <Plus className="max-sm:size-6" />
         <span className="max-sm:hidden">Add transaction</span>
       </Button>
-      <AddTransactionDialog open={open} onClose={() => setOpen(false)} onChanged={onChanged} pageAccountId={accountPage?.params.id} />
+      <TransactionDialog open={open} onClose={() => setOpen(false)} onChanged={onChanged} pageAccountId={accountPage?.params.id} />
     </>
   );
 }

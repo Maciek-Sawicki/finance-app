@@ -4,6 +4,7 @@ import User, { type UserDocument } from "../models/user.model.js";
 import Settings from "../models/settings.model.js";
 import { initDefaultCategoriesForUser } from "../libs/utils/createCategories.js";
 import type { MongooseSessionFactory } from "../types/common.js";
+import { countryConfig } from "../libs/countryConfig.js";
 
 interface SignUpInput {
   username: string;
@@ -45,7 +46,7 @@ export const createAuthService = (mongooseInstance: MongooseSessionFactory = mon
           [{
             userId: newUser._id,
             country: data.country || "US",
-            locale: "en-US",
+            locale: countryConfig[data.country || "US"]?.locale ?? "en-US",
             defaultCurrency: "USD",
             favoriteCurrencies: [],
             theme: "system",

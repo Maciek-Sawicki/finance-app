@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAmountInput, parseAmount } from "@/lib/amount";
 import { useUserSettings } from "@/contexts/UserSettingsContext";
 
 export function useCurrencyFormatter() {
@@ -18,5 +19,13 @@ export function useCurrencyFormatter() {
   const formatMoney = (value: number, currency: string) =>
     new Intl.NumberFormat(locale, { style: "currency", currency }).format(value);
 
-  return { formatNumber, formatMoney, locale };
+  return {
+    formatNumber,
+    formatMoney,
+    locale,
+    /** Reads what was typed into an AmountInput; NaN when it isn't a number. */
+    parseAmount: (text: string) => parseAmount(text, locale),
+    /** A stored amount as the text to start an AmountInput with. */
+    toAmountText: (value: number, currency: string) => formatAmountInput(value, locale, currency),
+  };
 }

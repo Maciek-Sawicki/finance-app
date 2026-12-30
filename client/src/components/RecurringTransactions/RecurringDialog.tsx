@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { AmountInput } from "@/components/AmountInput";
 import { DateField } from "@/components/DateField";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useAccounts } from "@/contexts/AccountsContext";
 import { useCategories } from "@/contexts/CategoriesContext";
+import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
 import { localDateString } from "@/lib/date";
 import { FREQUENCIES, WEEKDAYS, WEEKS_OF_MONTH } from "@/lib/recurring";
 import type { Account, Category, CustomInterval, RecurringFrequency, RecurringTransaction } from "@/lib/types";
@@ -44,14 +46,14 @@ const NUMBER_LABELS = {
   dayOfMonth: "Day (1–31)",
 } as const;
 
-const initialForm = (rule: RecurringTransaction | undefined, accounts: Account[], categories: Category[]) => {
+const initialForm = (rule: RecurringTransaction | undefined, accounts: Account[], categories: Category[], amount: string) => {
   const interval = rule?.customInterval ?? {};
   const kind = (["everyXDays", "everyXWeeks", "everyXMonths", "dayOfMonth"] as const).find((k) => interval[k]);
   const category = categories.find((c) => c._id === rule?.categoryId);
   return {
     type: (category?.type === "income" ? "income" : "expense") as "expense" | "income",
     name: rule?.name ?? "",
-    amount: rule ? String(rule.amount) : "",
+    amount,
     // A deleted account or category is left empty, so another one has to be picked.
     accountId: accounts.find((a) => a._id === rule?.accountId)?._id ?? "",
     categoryId: category?._id ?? "",
@@ -78,12 +80,17 @@ type RecurringDialogProps = {
 export function RecurringDialog({ open, onClose, onSaved, rule, resume = false }: RecurringDialogProps) {
   const { accounts } = useAccounts();
   const { categories } = useCategories();
-  const [form, setForm] = useState(() => initialForm(rule, accounts, categories));
+  const { parseAmount, toAmountText } = useCurrencyFormatter();
+  const startForm = () => {
+    const currency = accounts.find((a) => a._id === rule?.accountId)?.currency ?? "USD";
+    return initialForm(rule, accounts, categories, rule ? toAmountText(rule.amount, currency) : "");
+  };
+  const [form, setForm] = useState(startForm);
   const [saving, setSaving] = useState(false);
 
   // Only when it opens: a refresh in the background must not undo typing.
   useEffect(() => {
-    if (open) setForm(initialForm(rule, accounts, categories));
+    if (open) setForm(startForm());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -93,7 +100,7 @@ export function RecurringDialog({ open, onClose, onSaved, rule, resume = false }
   const number = Number(form.number);
   const numberValid = Number.isInteger(number) && number >= 1 && (form.kind !== "dayOfMonth" || number <= 31);
   const valid =
-    form.name.trim() && form.accountId && form.categoryId && Number(form.amount) > 0 &&
+    form.name.trim() && form.accountId && form.categoryId && parseAmount(form.amount) > 0 &&
     (!custom || form.kind === "weekday" || numberValid);
   const booksMissed = form.nextDueDate < localDateString() && (!rule || rule.isActive || resume);
   const currency = accounts.find((a) => a._id === form.accountId)?.currency;
@@ -103,7 +110,7 @@ export function RecurringDialog({ open, onClose, onSaved, rule, resume = false }
       form.kind === "weekday" ? { dayOfWeek: form.dayOfWeek, weekOfMonth: form.weekOfMonth } : { [form.kind]: number };
     const data = {
       name: form.name.trim(),
-      amount: Number(form.amount),
+      amount: parseAmount(form.amount),
       accountId: form.accountId,
       categoryId: form.categoryId,
       frequency: form.frequency,
@@ -154,15 +161,7 @@ export function RecurringDialog({ open, onClose, onSaved, rule, resume = false }
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="recurring-amount">Amount{currency && ` (${currency})`}</Label>
-              <Input
-                id="recurring-amount"
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={form.amount}
-                onChange={(e) => set({ amount: e.target.value })}
-              />
+              <AmountInput id="recurring-amount" currency={currency} value={form.amount} onChange={(amount) => set({ amount })} />
             </div>
             <div className="min-w-0">
               <Label htmlFor="recurring-account">Account</Label>
