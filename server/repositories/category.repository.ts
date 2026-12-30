@@ -19,5 +19,5 @@ export const create = async (data: mongoose.AnyKeys<CategoryAttrs>, { session }:
 export const updateById = (userId: Id, categoryId: Id, updateData: mongoose.UpdateQuery<CategoryAttrs>) =>
   Category.findOneAndUpdate({ _id: categoryId, userId }, updateData, { new: true }).lean();
 
-export const deleteById = (userId: Id, categoryId: Id) =>
-  Category.findOneAndUpdate({ _id: categoryId, userId }, softDeleteUpdate(), { new: true }).lean();
+export const deleteById = (userId: Id, categoryId: Id, { session }: SessionOption = {}) =>
+  Category.findOneAndUpdate({ _id: categoryId, userId }, softDeleteUpdate(), { new: true, session }).lean();

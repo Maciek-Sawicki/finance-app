@@ -11,6 +11,16 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
         : null);
 
     if (!token) {
+      // Local development only: requests without a session act as the seeded
+      // dev user (scripts/seedDev.ts), so the client skips the login screen.
+      const devEmail = process.env.DEV_AUTO_LOGIN_EMAIL;
+      if (devEmail && process.env.NODE_ENV === "development") {
+        const devUser = await User.findOne({ email: devEmail }).select("-password");
+        if (devUser) {
+          req.user = devUser;
+          return next();
+        }
+      }
       return res.status(401).json({ message: "Unauthorized: No token provided." });
     }
 

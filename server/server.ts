@@ -4,6 +4,7 @@ import https from "https";
 import app from './app.js';
 import { fetchRatesJob } from "./cron/fetchRatesJob.js";
 import { startRecurringTransactionJob } from "./cron/recurringTransactionsJob.js";
+import { startBudgetRolloverJob } from "./cron/budgetRolloverJob.js";
 
 import connectMongoDB from './db/connectMongoDB.js';
 
@@ -22,5 +23,6 @@ httpsServer.listen(PORT, () => {
 
   fetchRatesJob();
   startRecurringTransactionJob();
+  startBudgetRolloverJob();
 });
 

@@ -91,6 +91,21 @@ describe('transaction.service', () => {
     });
   });
 
+  describe('reserved Transfer category', () => {
+    it('rejects creating or moving a manual transaction into a transfer-typed category', async () => {
+      const repo = createFakeTransactionRepository();
+      const categoryRepo = createFakeCategoryRepository();
+      categoryRepo.findById.mockResolvedValue({ _id: 'cat-transfer', type: 'transfer' } as unknown as Awaited<ReturnType<typeof categoryRepository.findById>>);
+      const service = createTransactionService(repo, createFakeAccountRepository(), categoryRepo, createFakeTransfers());
+
+      await expect(service.create('user1', { categoryId: 'cat-transfer', accountId: 'acc1', type: 'expense', amount: 5 }))
+        .rejects.toMatchObject({ status: 400 });
+      await expect(service.update('user1', 'tx1', { categoryId: 'cat-transfer' })).rejects.toMatchObject({ status: 400 });
+      expect(repo.create).not.toHaveBeenCalled();
+      expect(repo.updateById).not.toHaveBeenCalled();
+    });
+  });
+
   describe('update', () => {
     it('rejects with 400 when changing a balance-affecting field on a transfer leg', async () => {
       const repo = createFakeTransactionRepository();

@@ -1,4 +1,4 @@
-import { createBudgetService } from '../services/budget.service.js';
+import { createBudgetService, periodEnd, statusOf } from '../services/budget.service.js';
 import * as budgetRepository from '../repositories/budget.repository.js';
 import * as categoryRepository from '../repositories/category.repository.js';
 import * as transactionRepository from '../repositories/transaction.repository.js';
@@ -54,8 +54,8 @@ const budget = (overrides: BudgetOverrides = {}): LeanBudget =>
     currency: 'USD',
     startDate: new Date('2026-01-01'),
     endDate: new Date('2026-01-31'),
-    type: 'recurring',
-    status: 'active',
+    type: 'fixed',
+    carriedOver: 0,
     ...overrides,
   } as unknown as LeanBudget);
 
@@ -109,6 +109,40 @@ describe('budget.service', () => {
       ).rejects.toMatchObject({ status: 400 });
     });
 
+    it('derives a recurring budget\'s endDate from its period', async () => {
+      const budgetRepository = createFakeBudgetRepository();
+      const categoryRepository = createFakeCategoryRepository();
+      categoryRepository.findById.mockResolvedValue(category());
+      const service = createBudgetService(budgetRepository, categoryRepository, createFakeTransactionRepository(), createFakeCurrencyService());
+
+      await service.create('user1', {
+        categoryId: 'cat1', amount: 500, currency: 'USD', startDate: '2026-02-01', endDate: '2026-12-31',
+        type: 'recurring', recurrencePeriod: 'monthly', carryOver: true,
+      });
+
+      expect(budgetRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'recurring', recurrencePeriod: 'monthly', anchorDay: 1, carryOver: true,
+        startDate: new Date('2026-02-01'), endDate: new Date('2026-02-28'),
+      }));
+    });
+
+    it.each([
+      ['a recurring budget without a period', { type: 'recurring' }],
+      ['carry-over on a fixed budget', { carryOver: true }],
+      ['an endDate before startDate', { startDate: '2026-02-01', endDate: '2026-01-31' }],
+      ['an unknown type', { type: 'monthly' }],
+    ])('rejects %s', async (_label, overrides) => {
+      const budgetRepository = createFakeBudgetRepository();
+      const categoryRepository = createFakeCategoryRepository();
+      categoryRepository.findById.mockResolvedValue(category());
+      const service = createBudgetService(budgetRepository, categoryRepository, createFakeTransactionRepository(), createFakeCurrencyService());
+
+      await expect(service.create('user1', {
+        categoryId: 'cat1', amount: 500, currency: 'USD', startDate: '2026-01-01', endDate: '2026-01-31', ...overrides,
+      })).rejects.toMatchObject({ status: 400 });
+      expect(budgetRepository.create).not.toHaveBeenCalled();
+    });
+
     it('creates the budget once validation passes', async () => {
       const budgetRepository = createFakeBudgetRepository();
       const categoryRepository = createFakeCategoryRepository();
@@ -142,7 +176,7 @@ describe('budget.service', () => {
       const result = await service.getById('user1', 'budget1', 'USD');
 
       expect(transactionRepository.aggregateCategorySpendByCurrency).toHaveBeenCalledWith(
-        'user1', 'cat1', budget().startDate, budget().endDate
+        'user1', 'cat1', budget().startDate, new Date('2026-02-01') // end-exclusive: the whole last day counts
       );
       // 100 USD (no conversion) + 50 EUR -> 100 USD = 200 total spent
       expect(result.spent).toBe(200);
@@ -179,6 +213,18 @@ describe('budget.service', () => {
       await expect(service.getById('user1', 'missing', 'USD')).rejects.toMatchObject({ status: 404 });
     });
 
+    it('reports zero spend instead of failing when the budget\'s category was deleted', async () => {
+      const budgetRepository = createFakeBudgetRepository();
+      const transactionRepository = createFakeTransactionRepository();
+      budgetRepository.findById.mockResolvedValue(budget({ categoryId: null as unknown as BudgetOverrides['categoryId'] }));
+      const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), transactionRepository, createFakeCurrencyService());
+
+      const result = await service.getById('user1', 'budget1', 'USD');
+
+      expect(result.spent).toBe(0);
+      expect(transactionRepository.aggregateCategorySpendByCurrency).not.toHaveBeenCalled();
+    });
+
     it('list() enriches every budget returned by the repository', async () => {
       const budgetRepository = createFakeBudgetRepository();
       const transactionRepository = createFakeTransactionRepository();
@@ -187,7 +233,8 @@ describe('budget.service', () => {
 
       const result = await service.list('user1', { status: 'active' }, 'USD');
 
-      expect(budgetRepository.findByUser).toHaveBeenCalledWith('user1', { status: 'active' });
+      // status is derived from the dates, so it becomes a date filter
+      expect(budgetRepository.findByUser).toHaveBeenCalledWith('user1', { endDate: { $gt: expect.any(Date) } });
       expect(result).toHaveLength(2);
       expect(result[0]!.targetCurrency).toBe('USD');
     });
@@ -196,30 +243,43 @@ describe('budget.service', () => {
   describe('update', () => {
     it('whitelists fields instead of trusting the raw request body', async () => {
       const budgetRepository = createFakeBudgetRepository();
+      budgetRepository.findById.mockResolvedValue(budget());
       budgetRepository.updateById.mockResolvedValue(budget({ amount: 600 }) as unknown as UpdatedBudget);
       const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), createFakeTransactionRepository(), createFakeCurrencyService());
 
-      const maliciousPayload = { amount: 600, userId: 'attacker', _id: 'other' } as unknown as Parameters<typeof service.update>[2];
+      const maliciousPayload = { amount: 600, userId: 'attacker', _id: 'other', rolledOver: true, carriedOver: 999 } as unknown as Parameters<typeof service.update>[2];
       await service.update('user1', 'budget1', maliciousPayload);
 
-      expect(budgetRepository.updateById).toHaveBeenCalledWith('user1', 'budget1', { amount: 600 });
+      const [, , updateData] = budgetRepository.updateById.mock.calls[0]!;
+      expect(updateData).toMatchObject({ amount: 600, type: 'fixed' });
+      for (const field of ['userId', '_id', 'rolledOver', 'carriedOver']) expect(updateData).not.toHaveProperty(field);
     });
 
-    it('marks the budget completed when the new endDate is in the past', async () => {
+    it('rejects an endDate before the startDate', async () => {
       const budgetRepository = createFakeBudgetRepository();
+      budgetRepository.findById.mockResolvedValue(budget());
+      const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), createFakeTransactionRepository(), createFakeCurrencyService());
+
+      await expect(service.update('user1', 'budget1', { endDate: '2025-12-31' })).rejects.toMatchObject({ status: 400 });
+      expect(budgetRepository.updateById).not.toHaveBeenCalled();
+    });
+
+    it('rejects switching to recurring without a period, and derives endDate when one is given', async () => {
+      const budgetRepository = createFakeBudgetRepository();
+      budgetRepository.findById.mockResolvedValue(budget());
       budgetRepository.updateById.mockResolvedValue(budget() as unknown as UpdatedBudget);
       const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), createFakeTransactionRepository(), createFakeCurrencyService());
 
-      await service.update('user1', 'budget1', { endDate: '2020-01-01' });
+      await expect(service.update('user1', 'budget1', { type: 'recurring' })).rejects.toMatchObject({ status: 400 });
 
-      expect(budgetRepository.updateById).toHaveBeenCalledWith('user1', 'budget1', {
-        endDate: '2020-01-01', status: 'completed',
-      });
+      await service.update('user1', 'budget1', { type: 'recurring', recurrencePeriod: 'weekly', startDate: '2026-03-02' });
+      const [, , updateData] = budgetRepository.updateById.mock.calls[0]!;
+      expect(updateData).toMatchObject({ type: 'recurring', recurrencePeriod: 'weekly', endDate: new Date('2026-03-08') });
     });
 
     it('rejects when the budget does not exist', async () => {
       const budgetRepository = createFakeBudgetRepository();
-      budgetRepository.updateById.mockResolvedValue(null);
+      budgetRepository.findById.mockResolvedValue(null);
       const service = createBudgetService(budgetRepository, createFakeCategoryRepository(), createFakeTransactionRepository(), createFakeCurrencyService());
 
       await expect(service.update('user1', 'missing', { amount: 1 })).rejects.toMatchObject({ status: 404 });
@@ -280,5 +340,33 @@ describe('budget.service', () => {
       expect(history!.convertedAmount).toBe(200);
       expect(history!.status).toBe('active');
     });
+  });
+});
+
+describe('periodEnd', () => {
+  const end = (start: string, period: Parameters<typeof periodEnd>[1], anchorDay?: number) =>
+    periodEnd(new Date(start), period, anchorDay).toISOString().slice(0, 10);
+
+  it.each([
+    ['2026-01-01', 'monthly', '2026-01-31'],
+    ['2026-02-01', 'monthly', '2026-02-28'],
+    ['2026-03-02', 'weekly', '2026-03-08'],
+    ['2026-01-01', 'quarterly', '2026-03-31'],
+    ['2026-01-01', 'yearly', '2026-12-31'],
+  ] as const)('%s %s ends on %s', (start, period, expected) => {
+    expect(end(start, period)).toBe(expected);
+  });
+
+  it('keeps month-based periods on the anchor day after a short month', () => {
+    // series started on the 31st: Feb period ends the day before Mar 31
+    expect(end('2026-02-28', 'monthly', 31)).toBe('2026-03-30');
+  });
+});
+
+describe('statusOf', () => {
+  it('is active through the whole last day and completed from the next day on', () => {
+    const b = { endDate: new Date('2026-01-31') };
+    expect(statusOf(b, new Date('2026-01-31T23:59:59Z'))).toBe('active');
+    expect(statusOf(b, new Date('2026-02-01T00:00:00Z'))).toBe('completed');
   });
 });

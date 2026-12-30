@@ -36,11 +36,21 @@ npm run dev
 Requires a `.env` file in `server/`:
 
 ```env
-MONGO_URI=your_mongodb_uri
+MONGO_URI=mongodb://localhost:27018/cashora?replicaSet=rs0
 PORT=3000
 JWT_SECRET=your_secret
 NODE_ENV=development
 CLIENT_URL=http://localhost:5173
+# optional, development only: requests without a session act as this user (no login screen)
+DEV_AUTO_LOGIN_EMAIL=dev@cashora.local
+```
+
+Local MongoDB (a single-node replica set, since transfers, imports and cron jobs use transactions) and a seeded user:
+
+```bash
+cd server
+npm run db:up      # docker compose -f ../docker-compose.dev.yml up -d
+npm run seed:dev   # creates dev@cashora.local / devpassword and fetches exchange rates
 ```
 
 ### Docker

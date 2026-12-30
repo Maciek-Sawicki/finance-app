@@ -22,9 +22,11 @@ interface TransferInput {
   description?: string;
 }
 
+// Its own "transfer" type (not "expense"), so it stays out of expense
+// category pickers, budgets and recurring rules - only transfers use it.
 const TRANSFER_CATEGORY = {
   name: "Transfer",
-  type: "expense",
+  type: "transfer",
   icon: "🔄",
   color: "#888888",
   favorite: false,

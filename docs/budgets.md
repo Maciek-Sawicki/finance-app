@@ -4,6 +4,13 @@ Base path: `/api/budgets`
 
 See [Authentication](./auth.md) for what 🔒 requires.
 
+A budget limits spending in one expense category over a period of calendar days (`startDate` to `endDate`, both inclusive; a transaction late on the last day still counts).
+
+- **`fixed`**: a single period with the dates you give.
+- **`recurring`**: one budget document per period. `endDate` is derived from `startDate` and `recurrencePeriod` (monthly periods started on the 1st run to the end of the month; ones started on the 31st stay anchored to the 31st, clamped in short months). When a period's last day is over, an hourly job (`budgetRolloverJob`) creates the next period with the same settings, so past periods remain as history. Periods missed while the server was down are created too. Deleting the current period ends the series, and so does deleting its category.
+- **`carryOver`** (recurring only): unspent money from a period is added to the next period's limit, recorded as `carriedOver` in the budget's currency. Overspending is not carried (never negative).
+- **`status`** is derived from the dates on every read: `active` through the last day, `completed` from the day after. It isn't stored or accepted as input.
+
 ---
 
 ## POST /
@@ -21,10 +28,12 @@ See [Authentication](./auth.md) for what 🔒 requires.
 }
 ```
 
-- `categoryId`, `amount`, `currency`, `startDate`, `endDate` are required.
+- `categoryId`, `amount` (> 0), `currency`, `startDate` are required, plus `endDate` for a fixed budget (ignored for recurring ones, where it's derived).
 - `categoryId` must belong to the caller and be an **expense** category, or the request is rejected (`404` if not owned, `400` if not an expense category).
-- `type`: `"fixed"` or `"recurring"` (default `"recurring"`).
-- `recurrencePeriod`: `"weekly"`, `"monthly"`, `"quarterly"`, `"yearly"` — only valid when `type` is `"recurring"`; a `"fixed"` budget with `recurrencePeriod` set is rejected (`400`).
+- `type`: `"fixed"` (default) or `"recurring"`.
+- `recurrencePeriod`: `"weekly"`, `"monthly"`, `"quarterly"`, `"yearly"`. Required for recurring budgets, rejected (`400`) on fixed ones.
+- `carryOver`: boolean, recurring only (`400` on a fixed budget).
+- A fixed budget's `endDate` must not be before its `startDate` (`400`).
 
 **Response `201`** — the created budget document.
 
@@ -41,18 +50,22 @@ Get all budgets with live spending progress.
 | `status` | | Filter: `active` \| `completed` |
 | `type` | | Filter: `fixed` \| `recurring` |
 
-**Response `200`** — Array of budgets, each including:
+**Response `200`**: an array of budgets, each including:
 ```json
 {
+  "status": "active",
+  "limit": 650.00,
+  "carriedOver": 150.00,
   "spent": 234.50,
-  "progress": 46.9,
-  "convertedAmount": 500.00,
-  "originalAmount": 500.00,
+  "progress": 36.08,
+  "convertedAmount": 650.00,
+  "originalAmount": 650.00,
   "originalCurrency": "USD",
   "targetCurrency": "USD",
   ...
 }
 ```
+`limit` = `amount` + `carriedOver`, in the budget's currency. `convertedAmount` is that limit in `targetCurrency`. `spent` and `progress` are measured against it.
 
 ---
 
@@ -72,7 +85,7 @@ Get a single budget with progress. **Query params** — `targetCurrency` (requir
 
 ## GET /history/:id
 
-Historical budgets for a category (`:id` is a `categoryId`, not a budget id), each with a computed `status` (`active`/`completed` based on the end date and how much has been spent).
+All budgets (every period of every series) for a category, newest first (`:id` is a `categoryId`, not a budget id), each with progress and the derived `status`.
 
 **Query params** — `targetCurrency` (required)
 
@@ -80,7 +93,7 @@ Historical budgets for a category (`:id` is a `categoryId`, not a budget id), ea
 
 ## PUT /:id
 
-Update a budget. `categoryId` is not updatable. Any subset of: `amount`, `currency`, `startDate`, `endDate`, `type`, `recurrencePeriod`, `carryOver`, `status`. Setting `endDate` in the past automatically sets `status` to `"completed"`.
+Update a budget (one period). `categoryId` is not updatable. Any subset of: `amount`, `currency`, `startDate`, `endDate`, `type`, `recurrencePeriod`, `carryOver`. The merged result is validated like a new budget. A recurring budget's `endDate` follows a changed `startDate`/`recurrencePeriod`, and switching to `fixed` drops the period and carry-over. Changes apply to this period and to periods created after it, not to periods that already exist.
 
 ---
 

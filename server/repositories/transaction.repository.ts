@@ -47,6 +47,9 @@ export const aggregateBalancesByAccount = async (userId: Id) => {
 export const deleteByAccount = (userId: Id, accountId: Id) =>
   Transaction.updateMany({ userId, accountId }, softDeleteUpdate());
 
+export const clearCategory = (userId: Id, categoryId: Id, { session }: SessionOption = {}) =>
+  Transaction.updateMany({ userId, categoryId }, { $set: { categoryId: null } }, { session });
+
 // Both legs of a transfer - they're only ever removed together.
 export const deleteByTransfer = (userId: Id, transferId: Id, { session }: SessionOption = {}) =>
   Transaction.updateMany({ userId, transferId }, softDeleteUpdate(), { session });
@@ -55,7 +58,9 @@ export const deleteByTransfer = (userId: Id, transferId: Id, { session }: Sessio
 // account currency - a category's transactions are normally all in one
 // currency, but this stays correct for the multi-account case without a
 // currency-conversion call per transaction.
-export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, startDate: Date, endDate: Date) =>
+// The range is [startDate, endExclusive): pass the day after a budget's last
+// day so transactions with a time of day on that last day still count.
+export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, startDate: Date, endExclusive: Date) =>
   Transaction.aggregate<{ _id: string | null; totalCents: number }>([
     {
       $match: {
@@ -64,7 +69,7 @@ export const aggregateCategorySpendByCurrency = (userId: Id, categoryId: Id, sta
         type: "expense",
         settled: true,
         transferId: null,
-        date: { $gte: startDate, $lte: endDate },
+        date: { $gte: startDate, $lt: endExclusive },
       },
     },
     { $lookup: { from: "accounts", localField: "accountId", foreignField: "_id", as: "account" } },

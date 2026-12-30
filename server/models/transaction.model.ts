@@ -7,13 +7,13 @@ const transactionSchema = new Schema({
     ref: "User",
     required: true,
   },
+  // null = uncategorized: imported rows start that way, and deleting a
+  // category leaves its transactions that way (category.service.ts). New
+  // transactions entered by hand still have to pick one (the controller checks).
   categoryId: {
     type: Schema.Types.ObjectId,
     ref: "Category",
     default: null,
-    required: function (this: { importId: mongoose.Types.ObjectId | null }) {
-      return this.importId === null;
-    }
   },
   accountId: {
     type: Schema.Types.ObjectId,

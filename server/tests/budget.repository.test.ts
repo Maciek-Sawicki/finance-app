@@ -44,12 +44,12 @@ describe('budget.repository', () => {
     expect(await budgetRepository.findById(otherUser, created._id)).toBeNull();
   });
 
-  it('findByUser applies an additional filter such as status', async () => {
+  it('findByUser applies an additional filter such as type', async () => {
     const category = await createCategory();
-    await createBudget(category._id, { status: 'active' });
-    await createBudget(category._id, { status: 'completed' });
+    await createBudget(category._id, { type: 'fixed' });
+    await createBudget(category._id, { type: 'recurring', recurrencePeriod: 'monthly' });
 
-    expect(await budgetRepository.findByUser(userId, { status: 'active' })).toHaveLength(1);
+    expect(await budgetRepository.findByUser(userId, { type: 'fixed' })).toHaveLength(1);
     expect(await budgetRepository.findByUser(userId, {})).toHaveLength(2);
   });
 

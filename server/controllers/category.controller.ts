@@ -1,4 +1,5 @@
 import * as categoryRepository from '../repositories/category.repository.js';
+import * as categoryService from '../services/category.service.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
 export const createCategory = asyncHandler(async (req, res) => {
@@ -52,7 +53,7 @@ export const updateCategory = asyncHandler(async (req, res) => {
 });
 
 export const deleteCategory = asyncHandler(async (req, res) => {
-  const deleted = await categoryRepository.deleteById(req.user._id, req.params.id as string);
+  const deleted = await categoryService.remove(req.user._id, req.params.id as string);
 
   if (!deleted) {
     return res.status(404).json({ message: 'Category not found or not authorized.' });

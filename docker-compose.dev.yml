@@ -1,0 +1,20 @@
+# Local MongoDB for development only: docker compose -f docker-compose.dev.yml up -d
+# Single-node replica set - transfers, imports and cron jobs use multi-document transactions.
+# MONGO_URI=mongodb://localhost:27018/cashora?replicaSet=rs0
+services:
+  mongo:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports:
+      - "127.0.0.1:27018:27018"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initiates the replica set on first start; afterwards just reports it as up.
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27018' }] }).ok }"]
+      interval: 5s
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  mongo-data:

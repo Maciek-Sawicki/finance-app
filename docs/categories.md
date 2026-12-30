@@ -58,4 +58,4 @@ Update a category. All fields optional.
 
 Soft-deletes the category (hidden from every read, not physically removed). Its `(userId, name, type)` slot is freed up immediately — you can create a new category with the same name/type right after deleting the old one.
 
-Note: deleting a category does **not** currently clean up or block on Transactions/Budgets/RecurringTransactions that still reference it — they simply keep the old `categoryId`.
+Its transactions become uncategorized (`categoryId: null`) in the same MongoDB transaction. They keep counting toward balances and show up as "Uncategorized" in the category breakdown. Recurring transaction rules using the category are deactivated on their next run, and a recurring budget series using it stops creating new periods. Its existing budgets stay readable, with `categoryId: null` and `spent: 0`.

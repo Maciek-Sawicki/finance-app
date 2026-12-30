@@ -12,6 +12,7 @@ import * as accountRepository from "../repositories/account.repository.js";
 import * as categoryRepository from "../repositories/category.repository.js";
 import type { Id, MongooseSessionFactory } from "../types/common.js";
 import { roundMoney, toCents } from "../libs/utils/money.js";
+import { DAY_MS } from "../libs/utils/dates.js";
 
 type ImportRepository = typeof importRepository;
 type TransactionRepository = typeof transactionRepository;
@@ -136,7 +137,6 @@ export const parseCsv = (csvText: string): ParseCsvResult => {
   return { rowCount: rows.length, transactions, errors };
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const duplicateKey = (t: { date: Date; type: string; amount: number }) =>
   `${new Date(t.date).toISOString().slice(0, 10)}|${t.type}|${toCents(t.amount)}`;
 

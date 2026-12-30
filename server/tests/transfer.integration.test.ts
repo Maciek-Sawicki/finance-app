@@ -61,7 +61,7 @@ describe('transfer.service (integration, real MongoDB transaction)', () => {
     expect(result.transactions[1]!.transferId!.toString()).toBe(result.transfer._id.toString());
 
     const category = await Category.findOne({ userId, name: 'Transfer' });
-    expect(category).not.toBeNull();
+    expect(category!.type).toBe('transfer'); // kept out of expense pickers, budgets and recurring rules
   });
 
   it('rolls back everything (Transfer included) when a write later in the transaction fails', async () => {
@@ -142,11 +142,14 @@ describe('transfer.service (integration, real MongoDB transaction)', () => {
     const service = createTransferService(
       accountRepository, categoryRepository, transactionRepository, transferRepository, fakeCurrencyService
     );
-    const { transactions } = await service.create(userId, { fromAccountId: from!._id, toAccountId: to!._id, amount: 50 });
-    // A real expense in the same "Transfer" category must still count - the
-    // filter is on the transfer link, not on the category.
+    await service.create(userId, { fromAccountId: from!._id, toAccountId: to!._id, amount: 50 });
+    // A legacy leg whose category is a plain expense one (transfers made
+    // before the Transfer category got its own type) must still be filtered:
+    // the filter is on the transfer link, not only on the category.
+    const groceries = await Category.create({ userId, name: 'Groceries', type: 'expense' });
+    await Transaction.updateMany({ transferId: { $ne: null } }, { $set: { categoryId: groceries._id } });
     await Transaction.create({
-      userId, accountId: from!._id, categoryId: transactions[0]!.categoryId, type: 'expense', amount: 10, settled: true,
+      userId, accountId: from!._id, categoryId: groceries._id, type: 'expense', amount: 10, settled: true,
     });
 
     const balances = await transactionRepository.aggregateBalancesByAccount(userId);
@@ -165,7 +168,7 @@ describe('transfer.service (integration, real MongoDB transaction)', () => {
 
     const year = new Date().getFullYear();
     const spend = await transactionRepository.aggregateCategorySpendByCurrency(
-      userId, transactions[0]!.categoryId!, new Date(year - 1, 0, 1), new Date(year + 1, 0, 1)
+      userId, groceries._id, new Date(year - 1, 0, 1), new Date(year + 1, 0, 1)
     );
     expect(spend.map((r) => r.totalCents)).toEqual([1000]);
   });

@@ -57,6 +57,7 @@ export const createTransactionService = (
     if (data.categoryId !== undefined) {
       const category = await categoryRepository.findById(userId, data.categoryId);
       if (!category) throw domainError("Category not found.", 404);
+      if (category.type === "transfer") throw domainError("Transfer categories are reserved for transfers between accounts.", 400);
     }
   };
 

@@ -1,4 +1,5 @@
 import type { RecurringTransactionAttrs } from "../models/recurringTransaction.model.js";
+import { addDays, addMonths } from "../libs/utils/dates.js";
 
 // Pure date math for recurring rules, kept apart from the processing service
 // so every frequency can be unit-tested without a database.
@@ -12,25 +13,6 @@ type ScheduleRule = Pick<RecurringTransactionAttrs, "frequency" | "customInterva
 
 const DAY_OF_WEEK: Record<string, number> = { Sunday: 0, Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6 };
 const WEEK_OF_MONTH: Record<string, number> = { First: 1, Second: 2, Third: 3, Fourth: 4, Last: -1 };
-
-const daysInMonth = (year: number, month: number): number => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-
-const addDays = (date: Date, days: number): Date => {
-  const result = new Date(date);
-  result.setUTCDate(result.getUTCDate() + days);
-  return result;
-};
-
-// Moves `months` ahead and lands on `day`, clamped to the target month's
-// length - plain setUTCMonth() overflows (Jan 31 + 1 month = Mar 3, skipping
-// February entirely).
-const addMonths = (date: Date, months: number, day = date.getUTCDate()): Date => {
-  const result = new Date(date);
-  result.setUTCDate(1);
-  result.setUTCMonth(result.getUTCMonth() + months);
-  result.setUTCDate(Math.min(day, daysInMonth(result.getUTCFullYear(), result.getUTCMonth())));
-  return result;
-};
 
 // The given weekday in the given week ("First".."Fourth", or "Last") of the
 // month after `date`.
