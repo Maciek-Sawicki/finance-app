@@ -24,58 +24,17 @@ A personal finance management app for tracking accounts, transactions, budgets, 
 
 ## Getting Started
 
-### Local development
+Full guide, including configuration, the HTTPS certificate, Docker and troubleshooting: **[docs/getting-started.md](docs/getting-started.md)**.
+
+Quick start (Node 22, Docker; `server/.env` as described in the guide):
 
 ```bash
-# Install dependencies
-cd server && npm install
-cd ../client && npm install
-
-# Run both (from root)
-npm run dev
+npm install && npm --prefix server install && npm --prefix client install
+cd server && npm run db:up && npm run seed:dev && cd ..
+npm run dev        # client https://localhost:5173, API https://localhost:3000/api
 ```
 
-Requires a `.env` file in `server/`:
-
-```env
-MONGO_URI=mongodb://localhost:27018/cashora?replicaSet=rs0
-PORT=3000
-JWT_SECRET=your_secret
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-# optional, development only: requests without a session act as this user (no login screen)
-DEV_AUTO_LOGIN_EMAIL=dev@cashora.local
-```
-
-Local MongoDB (a single-node replica set, since transfers, imports and cron jobs use transactions) and a seeded user:
-
-```bash
-cd server
-npm run db:up      # docker compose -f ../docker-compose.dev.yml up -d
-npm run seed:dev   # creates dev@cashora.local / devpassword and fetches exchange rates
-```
-
-Tests (`cd server && npm test`) need no database: integration tests start their own in-memory MongoDB replica set. Run them through `npm test` rather than plain `npx jest`. The script starts Jest with `--experimental-vm-modules`, because the MongoDB driver loads a module with dynamic `import()`, which Jest only supports with that flag. Without it the driver connects with empty client metadata, MongoDB rejects the handshake and the integration tests hang.
-
-### Docker
-
-The full stack: nginx serving the built client on `https://localhost` (port 80 redirects to 443) and proxying `/api` to the server container. It needs the self-signed certificate in `server/certs/` (`server.key`, `server.cert`), the same one the dev server uses, and reads `JWT_SECRET` from `server/.env`. The server container always runs with `NODE_ENV=production`, so dev auto-login is off and the session cookie is `Secure`.
-
-The database comes from `DOCKER_MONGO_URI`, because `localhost` in `server/.env` would point at the container itself:
-
-```bash
-# With the local dev MongoDB (same data as npm run dev), in one compose network:
-DOCKER_MONGO_URI="mongodb://mongo:27018/cashora?directConnection=true" \
-  docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
-
-# With MongoDB Atlas (or any other replica set reachable from the container):
-DOCKER_MONGO_URI="mongodb+srv://user:password@cluster.example.mongodb.net/cashora" \
-  docker compose up -d --build
-```
-
-Instead of prefixing every command, you can put the line in a `.env` file in the repository root (gitignored, read automatically by docker compose), e.g. `DOCKER_MONGO_URI=mongodb://mongo:27018/cashora?directConnection=true`. Then `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` is enough.
-
-`directConnection=true` is needed for the dev MongoDB because its replica set advertises itself as `localhost:27018`, which inside the server container would be the container itself. Stop the stack with `docker compose -f docker-compose.yml -f docker-compose.dev.yml down` (add `-v` only if you also want to delete the dev database volume).
+Tests: `cd server && npm test`. Full stack in Docker: `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build` (needs `DOCKER_MONGO_URI` in the root `.env`).
 
 ## Project Structure
 
@@ -95,7 +54,7 @@ finance-app/
 │   ├── models/
 │   ├── middleware/
 │   └── cron/
-└── docs/            # API documentation
+└── docs/            # getting started, architecture, API reference
 ```
 
 ## API Docs
