@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { toast } from "sonner";
 import { LoadError } from "@/components/Dashboard/DashboardCard";
+import { NameDialog } from "@/components/Profile/NameDialog";
+import { PasswordDialog } from "@/components/Profile/PasswordDialog";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { useTheme } from "@/components/Theme/theme-provider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,6 +29,7 @@ const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
 export default function ProfilePage() {
   const { user } = useAuth();
   const { settings, loading, updateSettings, refreshSettings } = useUserSettings();
+  const [dialog, setDialog] = useState<"name" | "password" | null>(null);
   const { theme, setTheme } = useTheme();
   const { formatMoney, locale } = useCurrencyFormatter();
 
@@ -45,13 +50,13 @@ export default function ProfilePage() {
       <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
 
       {user && (
-        <Card className="flex items-center gap-4 p-5">
+        <Card className="flex flex-wrap items-center gap-4 p-5">
           <Avatar className="size-14 rounded-xl">
             <AvatarFallback className="rounded-xl bg-primary text-lg font-semibold text-primary-foreground">
               {`${user.firstName[0] ?? ""}${user.lastName[0] ?? ""}`.toUpperCase()}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-semibold">{user.firstName} {user.lastName}</h2>
             <p className="truncate text-sm text-muted-foreground">{user.email}</p>
             <p className="truncate text-sm text-muted-foreground">
@@ -60,6 +65,12 @@ export default function ProfilePage() {
               {user.createdAt && ` · Since ${date(new Date(user.createdAt))}`}
             </p>
           </div>
+          <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
+            <Button variant="outline" onClick={() => setDialog("name")}>Edit name</Button>
+            <Button variant="outline" onClick={() => setDialog("password")}>Change password</Button>
+          </div>
+          <NameDialog open={dialog === "name"} onClose={() => setDialog(null)} />
+          <PasswordDialog open={dialog === "password"} onClose={() => setDialog(null)} />
         </Card>
       )}
 

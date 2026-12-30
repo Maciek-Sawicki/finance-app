@@ -12,6 +12,8 @@ export interface AuthContextType {
   user: User | null
   signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  updateName: (firstName: string, lastName: string) => Promise<void>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   signUp: (data: any) => Promise<any>;
   loading: boolean
 }

@@ -94,6 +94,38 @@ Return the currently authenticated user (used by the client on app load to check
 
 ---
 
+## PATCH /me 🔒
+
+Change the user's name. Both fields are required, 1–50 characters after trimming. Email and username can't be changed.
+
+**Body**
+```json
+{ "firstName": "John", "lastName": "Doe" }
+```
+
+**Response `200`** — `{ "user": { ... } }`, the same shape as `GET /me`.
+
+---
+
+## POST /password 🔒
+
+Rate limited: 10 requests / 15 min per user.
+
+Change the password. Every session started before the change stops working; the one making the request gets a new `token` cookie and goes on.
+
+**Body**
+```json
+{ "currentPassword": "SecurePass123", "newPassword": "EvenBetter456" }
+```
+
+`newPassword` must be at least 8 characters.
+
+**Response `200`** — `{ "message": "Password changed." }`
+
+**Response `400`** — a missing field, a new password that is too short, or `{ "message": "The current password is wrong." }`.
+
+---
+
 ## 🔒 meaning
 
-Endpoints marked 🔒 across all docs require a valid session (the `token` cookie). Without one: `401 { "message": "Unauthorized: No token provided." }`. An expired or invalid token, or one whose user no longer exists, is also `401`.
+Endpoints marked 🔒 across all docs require a valid session (the `token` cookie). Without one: `401 { "message": "Unauthorized: No token provided." }`. An expired or invalid token, one whose user no longer exists, or one from before a password change is also `401`.

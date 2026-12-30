@@ -48,8 +48,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const updateName = async (firstName: string, lastName: string) => {
+    const res = await api.patch("/auth/me", { firstName, lastName });
+    setUser(res.data.user);
+  };
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    await api.post("/auth/password", { currentPassword, newPassword });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, signIn, signOut, signUp, loading }}>
+    <AuthContext.Provider value={{ user, signIn, signOut, signUp, updateName, changePassword, loading }}>
       {children}
     </AuthContext.Provider>
   );
