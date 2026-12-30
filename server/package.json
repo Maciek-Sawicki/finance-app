@@ -29,7 +29,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.14.1",
     "multer": "^2.0.2",
-    "node-cron": "^4.2.1",
+    "node-cron": "^4.7.0",
     "papaparse": "^5.5.3"
   },
   "devDependencies": {
