@@ -36,7 +36,7 @@ Get all accounts with calculated balances, each converted into a target currency
 **Query params**
 | Param | Default | Description |
 |-------|---------|-------------|
-| `currency` | `USD` | Target currency for `convertedBalance` |
+| `targetCurrency` | `USD` | Target currency for `convertedBalance` |
 
 **Response `200`** — Array of accounts, each with `balance` (settled), `balanceAfterRP` (including unsettled receivables/payables), `convertedBalance`, `convertedCurrency`.
 
@@ -68,7 +68,7 @@ Total balance across all accounts, converted into a single currency.
 **Query params**
 | Param | Required | Description |
 |-------|----------|-------------|
-| `base` | ✅ | Target currency (e.g. `PLN`) |
+| `targetCurrency` | ✅ | Target currency (e.g. `PLN`) |
 
 **Response `200`**
 ```json
@@ -88,7 +88,7 @@ Per-account balances (settled + after-receivables/payables), each converted into
 **Query params**
 | Param | Default | Description |
 |-------|---------|-------------|
-| `currency` | `USD` | Target currency |
+| `targetCurrency` | `USD` | Target currency |
 
 ---
 

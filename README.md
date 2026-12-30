@@ -55,11 +55,11 @@ npm run seed:dev   # creates dev@cashora.local / devpassword and fetches exchang
 
 ### Docker
 
-```bash
-docker compose up --build
-```
+App available at `http://localhost`. The server container runs with `NODE_ENV=production` (so no dev auto-login) and reads its database from `DOCKER_MONGO_URI`, because `localhost` in `server/.env` would point at the container itself:
 
-App available at `http://localhost`. Uses your Atlas URI from `server/.env`.
+```bash
+DOCKER_MONGO_URI="mongodb+srv://..." docker compose up --build
+```
 
 ## Project Structure
 

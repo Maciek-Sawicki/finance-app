@@ -5,6 +5,13 @@ services:
     env_file: ./server/.env
     environment:
       CLIENT_URL: https://localhost
+      # server/.env is set up for local development; the container must not
+      # inherit that (development mode turns on DEV_AUTO_LOGIN_EMAIL).
+      NODE_ENV: production
+      DEV_AUTO_LOGIN_EMAIL: ""
+      # localhost inside the container is the container itself - point this at
+      # a database it can reach (Atlas, or the dev Mongo via host.docker.internal).
+      MONGO_URI: ${DOCKER_MONGO_URI:?set DOCKER_MONGO_URI to a MongoDB URI reachable from the container}
     restart: unless-stopped
 
   client:

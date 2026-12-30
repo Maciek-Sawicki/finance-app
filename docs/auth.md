@@ -2,7 +2,7 @@
 
 Base path: `/api/auth`
 
-Session is a JWT stored in an `httpOnly` cookie (`token`), set on sign up/sign in and cleared on sign out. The client never sees or stores the token directly — it's sent automatically by the browser on every request (`withCredentials: true`). `Authorization: Bearer <token>` is still accepted as a fallback on the server, but nothing in the app sends it anymore.
+Session is a JWT stored in an `httpOnly` cookie (`token`), set on sign up/sign in and cleared on sign out. The client never sees or stores the token directly — it's sent automatically by the browser on every request (`withCredentials: true`). It is the only session mechanism: `Authorization: Bearer` headers are not accepted.
 
 ---
 
@@ -96,4 +96,4 @@ Return the currently authenticated user (used by the client on app load to check
 
 ## 🔒 meaning
 
-Endpoints marked 🔒 across all docs require a valid session — either the `token` cookie (normal case) or an `Authorization: Bearer <token>` header (fallback, not used by the client). Without one: `401 { "message": "Unauthorized: No token provided." }`.
+Endpoints marked 🔒 across all docs require a valid session (the `token` cookie). Without one: `401 { "message": "Unauthorized: No token provided." }`. An expired or invalid token, or one whose user no longer exists, is also `401`.

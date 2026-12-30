@@ -34,7 +34,7 @@ describe('GET /api/accounts', () => {
   it('zwraca 404 if accounts not found', async () => {
     mockedAccountService.list.mockResolvedValue([]);
 
-    const res = await request(app).get('/api/accounts?currency=USD');
+    const res = await request(app).get('/api/accounts?targetCurrency=USD');
 
     expect(res.statusCode).toBe(404);
     expect(res.body).toEqual({ message: 'No accounts found.' });
@@ -46,7 +46,7 @@ describe('GET /api/accounts', () => {
     ]);
     mockedConvertCurrency.mockImplementation((amount) => Promise.resolve(amount * 2));
 
-    const res = await request(app).get('/api/accounts?currency=EUR');
+    const res = await request(app).get('/api/accounts?targetCurrency=EUR');
 
     expect(res.statusCode).toBe(200);
     expect(res.body.length).toBe(1);

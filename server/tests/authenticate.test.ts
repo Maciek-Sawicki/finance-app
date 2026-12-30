@@ -1,6 +1,7 @@
 import request from 'supertest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
 import User from '../models/user.model.js';
 import { authenticate } from '../middleware/authenticate.js';
 
@@ -45,5 +46,23 @@ describe('authenticate: DEV_AUTO_LOGIN_EMAIL', () => {
     delete process.env.DEV_AUTO_LOGIN_EMAIL;
 
     expect((await request(app).get('/me')).status).toBe(401);
+  });
+});
+
+describe('authenticate: session checks', () => {
+  it('answers 401, not 404, for a valid token whose user no longer exists', async () => {
+    process.env.JWT_SECRET ??= 'test-secret';
+    const token = jwt.sign({ id: 'gone' }, process.env.JWT_SECRET);
+    MockedUser.findById.mockReturnValue({ select: jest.fn().mockResolvedValue(null) } as unknown as ReturnType<typeof User.findById>);
+
+    expect((await request(app).get('/me').set('Cookie', `token=${token}`)).status).toBe(401);
+  });
+
+  it('ignores an Authorization: Bearer header - the cookie is the only session', async () => {
+    process.env.JWT_SECRET ??= 'test-secret';
+    const token = jwt.sign({ id: 'u1' }, process.env.JWT_SECRET);
+
+    expect((await request(app).get('/me').set('Authorization', `Bearer ${token}`)).status).toBe(401);
+    expect(MockedUser.findById).not.toHaveBeenCalled();
   });
 });

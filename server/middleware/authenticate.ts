@@ -4,11 +4,8 @@ import type { Request, Response, NextFunction } from "express";
 
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const token =
-      req.cookies.token ||
-      (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")
-        ? req.headers.authorization.split(" ")[1]
-        : null);
+    // The httpOnly cookie is the only session mechanism (see auth.controller signIn).
+    const token = req.cookies.token;
 
     if (!token) {
       // Local development only: requests without a session act as the seeded
@@ -37,7 +34,8 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     const user = await User.findById(id).select("-password");
     if (!user) {
-      return res.status(404).json({ message: "Unauthorized: User not found." });
+      // 401, not 404: a token for a deleted user is just an invalid session.
+      return res.status(401).json({ message: "Unauthorized: User not found." });
     }
 
     req.user = user;

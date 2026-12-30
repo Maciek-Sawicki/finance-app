@@ -21,7 +21,7 @@ export const createAccount = asyncHandler(async (req, res) => {
 });
 
 export const getAccounts = asyncHandler(async (req, res) => {
-  const targetCurrency = (req.query.currency as string) ?? "USD";
+  const targetCurrency = (req.query.targetCurrency as string) || "USD";
   const accounts = await accountService.list(req.user._id);
 
   if (accounts.length === 0) {
@@ -108,21 +108,21 @@ export const getAccountBalance = asyncHandler(async (req, res) => {
 });
 
 export const getTotalBalance = asyncHandler(async (req, res) => {
-  const baseCurrency = req.query.base as string | undefined;
-  if (!baseCurrency) {
-    return res.status(400).json({ message: "Base currency is required" });
+  const targetCurrency = req.query.targetCurrency as string | undefined;
+  if (!targetCurrency) {
+    return res.status(400).json({ message: "targetCurrency is required." });
   }
 
-  const totals = await accountService.getTotalBalance(req.user._id, baseCurrency);
+  const totals = await accountService.getTotalBalance(req.user._id, targetCurrency);
   if (!totals) {
     return res.status(404).json({ message: "No accounts found." });
   }
 
-  res.status(200).json({ ...totals, currency: baseCurrency });
+  res.status(200).json({ ...totals, currency: targetCurrency });
 });
 
 export const getAccountSummary = asyncHandler(async (req, res) => {
-  const targetCurrency = (req.query.currency as string) || "USD";
+  const targetCurrency = (req.query.targetCurrency as string) || "USD";
   const summary = await accountService.getSummary(req.user._id, targetCurrency);
   res.status(200).json({ currency: targetCurrency, ...summary });
 });
