@@ -188,15 +188,19 @@ export interface Budget {
     icon: string;
     color: string;
     type: string;
-  };
+  } | null; // null once the category is deleted
   amount: number;
+  /** Unspent money added from the previous period. */
+  carriedOver?: number;
+  /** amount + carriedOver, in `currency`; convertedAmount is the same in targetCurrency. */
+  limit?: number;
   currency: string;
   spent?: number;
   progress?: number;
   convertedAmount?: number;
   targetCurrency?: string;
   type: "fixed" | "recurring";
-  recurrencePeriod?: "weekly" | "monthly" | "quarterly" | "yearly";
+  recurrencePeriod?: "weekly" | "monthly" | "quarterly" | "yearly" | null;
   carryOver: boolean;
   status: "active" | "completed";
   startDate: string;
@@ -204,24 +208,6 @@ export interface Budget {
   createdAt: string;
   updatedAt: string;
 }
-
-export interface EditBudgetDialogProps {
-  budget: Budget | null;
-  open: boolean;
-  onClose: () => void;
-  onSave: (id: string, data: Partial<Budget>) => Promise<void>;
-};
-
-export interface BudgetFormState {
-  categoryId?: string;
-  amount?: number;
-  currency?: string;
-  startDate?: Date;
-  endDate?: Date;
-  type?: string;
-  carryOver?: boolean;
-  status?: string;
-};
 
 export type RecurringFrequency =
   | "daily"

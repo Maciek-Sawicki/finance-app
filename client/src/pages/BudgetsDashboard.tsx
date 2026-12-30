@@ -1,57 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BudgetsService } from "@/services/budgets";
-import { useUserSettings } from "@/contexts/UserSettingsContext";
-import { BudgetCard } from "@/components/Budgets/BudgetCard";
-import type { Budget } from "@/lib/types";
-import { Spinner } from "@/components/ui/spinner"; 
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BudgetCard, BudgetCardSkeleton } from "@/components/Budgets/BudgetCard";
+import { BudgetDialog } from "@/components/Budgets/BudgetDialog";
+import { LoadError } from "@/components/Dashboard/DashboardCard";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useBudgets } from "@/hooks/useBudgets";
 
 export default function BudgetsDashboardPage() {
-  const { settings } = useUserSettings();
-  const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [loading, setLoading] = useState(true); 
-
-  const fetchBudgets = async () => {
-    if (!settings) return;
-    setLoading(true);
-    try {
-      const active = await BudgetsService.getBudgetsByType(
-        settings.defaultCurrency ?? "USD",
-        "active"
-      );
-      setBudgets(active);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (settings) fetchBudgets();
-  }, [settings]);
+  const { budgets, load } = useBudgets("active");
+  const [createOpen, setCreateOpen] = useState(false);
 
   return (
-    <div className="p-10 w-full">
-      <h1 className="text-2xl font-bold mb-6">Budgets Dashboard</h1>
+    <div className="@container mx-auto w-full max-w-7xl md:px-6 md:pb-6" aria-busy={budgets === undefined}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Budgets</h1>
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/budgets/all">History</Link>
+          </Button>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus /> Add budget
+          </Button>
+        </div>
+      </div>
 
-      {loading ? (
-        <div className="flex justify-center items-center h-40">
-          <Spinner className="w-10 h-10 text-primary" /> 
-        </div>
-      ) : budgets.length === 0 ? (
-        <p className="text-muted-foreground">No active budgets.</p>
+      {budgets === null ? (
+        <Card className="p-6"><LoadError onRetry={load} /></Card>
+      ) : budgets?.length === 0 ? (
+        <Card className="p-10 text-center text-sm text-muted-foreground">
+          No active budgets. Add one to keep an eye on a category.
+        </Card>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {budgets.map((b) => (
-            <BudgetCard
-              key={b._id}
-              budget={b}
-              currency={settings?.defaultCurrency ?? "USD"}
-              locale={settings?.locale ?? "en-US"}
-            />
-          ))}
-        </div>
+        <ul className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
+          {budgets
+            ? // Most used first, so the exceeded ones lead.
+              [...budgets].sort((a, b) => (b.progress ?? 0) - (a.progress ?? 0)).map((budget) => (
+                <li key={budget._id} className="min-w-0 animate-in duration-300 fade-in motion-reduce:animate-none">
+                  <BudgetCard budget={budget} onChanged={load} />
+                </li>
+              ))
+            : Array.from({ length: 3 }, (_, i) => <li key={i}><BudgetCardSkeleton /></li>)}
+        </ul>
       )}
+
+      <BudgetDialog open={createOpen} onClose={() => setCreateOpen(false)} onSaved={load} />
     </div>
   );
 }

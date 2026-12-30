@@ -16,3 +16,7 @@ export const parseLocalDate = (value: string): Date => {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
   return new Date(year!, month! - 1, day!);
 };
+
+/** "2026-12" as "December 2026" in the user's locale. */
+export const monthLabel = (month: string, locale: string): string =>
+  parseLocalDate(`${month}-01`).toLocaleDateString(locale, { month: "long", year: "numeric" });

@@ -9,12 +9,30 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
+import { monthLabel } from "@/lib/date";
 import { useCategories } from "@/contexts/CategoriesContext";
 import type { Transaction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { TransactionsService } from "@/services/transactions";
 
 const PAGE_SIZE = 20;
+
+/** Every month from `newest` back to `oldest`, both "YYYY-MM". */
+const monthsBetween = (newest: string, oldest: string) => {
+  const index = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
+  return Array.from({ length: index(newest) - index(oldest) + 1 }, (_, i) => {
+    const at = index(newest) - i;
+    return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`;
+  });
+};
+
+const monthRange = (month: string) => {
+  const [year, number] = month.split("-").map(Number);
+  const lastDay = new Date(year!, number!, 0).getDate();
+  // Some transactions carry a time of day, so the last day has to run to its end.
+  return { startDate: `${month}-01`, endDate: `${month}-${lastDay}T23:59:59.999Z` };
+};
 
 type TransactionListProps = {
   /** Only this account's transactions; all accounts when left out. */
@@ -29,6 +47,9 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
   const { categories } = useCategories();
   const [page, setPage] = useState(1);
   const [categoryId, setCategoryId] = useState("all");
+  const [month, setMonth] = useState("all");
+  const [months, setMonths] = useState<string[]>([]);
+  const { locale } = useCurrencyFormatter();
   const [result, setResult] = useState<Loadable<{ data: Transaction[]; totalPages: number }>>();
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -47,6 +68,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
         page,
         limit: PAGE_SIZE,
         categoryId: categoryId === "all" ? undefined : categoryId,
+        ...(month === "all" ? {} : monthRange(month)),
       });
       if (request !== latest.current) return;
       // The last row of the last page was deleted.
@@ -58,11 +80,25 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
       setResult(null);
     }
     setLoading(false);
-  }, [accountId, page, categoryId]);
+  }, [accountId, page, categoryId, month]);
 
   useEffect(() => {
     load();
   }, [load, refreshSignal]);
+
+  // The list is sorted by date, so its first and last rows give the months to offer.
+  useEffect(() => {
+    let current = true;
+    (async () => {
+      const newest = await TransactionsService.getAll({ accountId, limit: 1 });
+      if (newest.total === 0) return;
+      const oldest = await TransactionsService.getAll({ accountId, limit: 1, page: newest.total });
+      if (current) setMonths(monthsBetween(newest.data[0]!.date.slice(0, 7), oldest.data[0]!.date.slice(0, 7)));
+    })().catch((err) => console.error("Error loading the months to filter by:", err));
+    return () => {
+      current = false;
+    };
+  }, [accountId, refreshSignal]);
 
   const change = async (action: Promise<unknown>, success: string, failure: string) => {
     try {
@@ -88,6 +124,25 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
     <Card className="min-w-0 p-5" aria-busy={loading}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{accountId ? "Transactions" : "All accounts"}</h2>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+        <Select
+          value={month}
+          onValueChange={(value) => {
+            setMonth(value);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className="min-w-0 sm:w-44" aria-label="Month">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All months</SelectItem>
+            {/* The chosen month stays listed even when its last transaction is deleted. */}
+            {(month === "all" || months.includes(month) ? months : [month, ...months]).map((value) => (
+              <SelectItem key={value} value={value}>{monthLabel(value, locale)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select
           value={categoryId}
           onValueChange={(value) => {
@@ -95,7 +150,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-48" aria-label="Category">
+          <SelectTrigger className="min-w-0 sm:w-44" aria-label="Category">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -107,6 +162,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
             ))}
           </SelectContent>
         </Select>
+        </div>
       </div>
 
       {result === undefined ? (
@@ -115,7 +171,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
         <LoadError onRetry={load} />
       ) : result.data.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">
-          {categoryId === "all" ? "No transactions yet" : "No transactions in this category"}
+          {categoryId === "all" && month === "all" ? "No transactions yet" : "No transactions match these filters"}
         </p>
       ) : (
         <>

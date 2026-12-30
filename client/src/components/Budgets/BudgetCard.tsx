@@ -1,94 +1,63 @@
-"use client";
-
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import { BudgetActions } from "@/components/Budgets/BudgetActions";
+import { BudgetLeft } from "@/components/Budgets/BudgetLeft";
+import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useCurrencyFormatter } from "@/hooks/useCurrencyFormatter";
+import { budgetPeriod, budgetTimeLeft, isOverBudget } from "@/lib/budget";
 import type { Budget } from "@/lib/types";
 
-type Props = {
-  budget: Budget;
-  currency: string;
-  locale: string;
-};
-
-export const BudgetCard = ({ budget, currency, locale }: Props) => {
-  const converted = budget.convertedAmount ?? budget.amount;
-  const spent = budget.spent ?? 0;
-
-  const progress = converted > 0 ? (spent / converted) * 100 : 0;
-  const isOver = spent > converted;
+export function BudgetCard({ budget, onChanged }: { budget: Budget; onChanged: () => void }) {
+  const { formatMoney, locale } = useCurrencyFormatter();
+  const currency = budget.targetCurrency ?? budget.currency;
+  const extras = [
+    budget.currency !== currency && `Set as ${formatMoney(budget.limit ?? budget.amount, budget.currency)}`,
+    !!budget.carriedOver && `${formatMoney(budget.carriedOver, budget.currency)} carried over`,
+  ].filter(Boolean);
 
   return (
-    <Card className="p-4 shadow-xs border rounded-xl">
-      <CardHeader className="pb-3">
-        <div className="flex items-center gap-2">
-          {budget.categoryId?.icon && <span>{budget.categoryId.icon}</span>}
-          <CardTitle>{budget.categoryId?.name ?? "Unknown category"}</CardTitle>
+    <Card className="flex h-full min-h-52 flex-col p-5">
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-lg">
+          {budget.categoryId?.icon ?? "❔"}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-semibold">{budget.categoryId?.name ?? "Deleted category"}</h2>
+          <p className="truncate text-sm text-muted-foreground">
+            {budget.recurrencePeriod ? <span className="capitalize">{budget.recurrencePeriod}</span> : "One-off"} · {budgetPeriod(budget, locale)}
+          </p>
         </div>
+        <BudgetActions budget={budget} onChanged={onChanged} />
+      </div>
 
-        <CardDescription className="text-sm text-muted-foreground mt-1">
-          {new Date(budget.startDate).toLocaleDateString(locale)} –{" "}
-          {new Date(budget.endDate).toLocaleDateString(locale)}
-        </CardDescription>
-      </CardHeader>
+      <BudgetLeft budget={budget} className="mt-4 text-2xl font-semibold tracking-tight not-[.text-destructive]:text-foreground" />
+      {extras.length > 0 && <p className="text-sm text-muted-foreground tabular-nums">{extras.join(" · ")}</p>}
 
-      <CardContent className="space-y-3">
-
-        <p className="text-xs text-muted-foreground">
-          Original budget:{" "}
-          <span className="font-semibold">
-            {new Intl.NumberFormat(locale, {
-              style: "currency",
-              currency: budget.currency,
-            }).format(budget.amount)}
+      <div className="mt-auto pt-4">
+        <div className="mb-1.5 flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground tabular-nums">
+          <span>
+            {formatMoney(budget.spent ?? 0, currency)} of {formatMoney(budget.convertedAmount ?? budget.amount, currency)}
           </span>
-        </p>
-
-        <div>
-          <div className="flex justify-between mb-1 text-sm">
-            <span>
-              {new Intl.NumberFormat(locale, {
-                style: "currency",
-                currency,
-              }).format(spent)}
-            </span>
-
-            <span>
-              {new Intl.NumberFormat(locale, {
-                style: "currency",
-                currency,
-              }).format(converted)}
-            </span>
-          </div>
-
-          <ProgressBar
-            value={progress}
-            color={
-              progress < 70
-                ? "progress-bar-low" 
-                : progress < 100
-                  ? "progress-bar-medium" 
-                  : "progress-bar-high" 
-            }
-          />
-
-
-
-          {isOver && (
-            <p className="text-xs text-red-500 font-semibold mt-1">
-              Overspent by{" "}
-              {new Intl.NumberFormat(locale, { style: "currency", currency }).format(
-                spent - converted
-              )}
-            </p>
-          )}
+          <span>{budgetTimeLeft(budget)}</span>
         </div>
-
-        <div className="text-xs text-muted-foreground space-y-1 pt-2 border-t">
-          <p>Type: <span className="font-medium capitalize">{budget.type}</span></p>
-          <p>Carry over: {budget.carryOver ? "Yes" : "No"}</p>
-          <p>Status: <span className="capitalize">{budget.status}</span></p>
-        </div>
-      </CardContent>
+        <ProgressBar value={budget.progress ?? 0} color={isOverBudget(budget) ? "destructive" : "primary"} />
+      </div>
     </Card>
   );
-};
+}
+
+export function BudgetCardSkeleton() {
+  return (
+    <Card className="flex min-h-52 flex-col p-5">
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-10 rounded-lg" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-3 w-2/3" />
+        </div>
+      </div>
+      <Skeleton className="mt-5 h-7 w-40" />
+      <Skeleton className="mt-auto h-3 w-full" />
+    </Card>
+  );
+}
