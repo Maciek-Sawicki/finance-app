@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import api from "@/lib/api";
 import { useAuth } from "./AuthContext";
 
@@ -26,11 +26,15 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { user } = useAuth();
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [loading, setLoading] = useState(true);
+  const queue = useRef(Promise.resolve());
+  const saved = useRef<UserSettings | null>(null); // as the server has it
+  const lastChange = useRef(0);
 
   const fetchSettings = async () => {
     if (!user) return;
     try {
       const res = await api.get("/settings/me");
+      saved.current = res.data;
       setSettings(res.data);
     } catch (err) {
       console.error("Error fetching settings:", err);
@@ -43,16 +47,22 @@ export const UserSettingsProvider: React.FC<{ children: React.ReactNode }> = ({ 
     fetchSettings();
   }, [user]);
 
-  const updateSettings = async (updates: Partial<UserSettings>) => {
-    if (!user) return;
-    try {
-      const res = await api.patch("/settings/me", updates);
-      setSettings(res.data);
-    } catch (err) {
-      console.error("Error update settings:", err);
-    }
+  // Shown at once, sent one after another so quick changes can't overtake each
+  // other. Rejects when a change isn't saved, after going back to what is.
+  const updateSettings = (updates: Partial<UserSettings>) => {
+    const change = ++lastChange.current;
+    setSettings((prev) => prev && { ...prev, ...updates });
+    const request = queue.current.then(async () => {
+      try {
+        const res = await api.patch("/settings/me", updates);
+        saved.current = res.data;
+      } finally {
+        if (change === lastChange.current) setSettings(saved.current);
+      }
+    });
+    queue.current = request.catch(() => {});
+    return request;
   };
-
 
   return (
     <SettingsContext.Provider

@@ -8,25 +8,6 @@ export interface User {
   country: string
 }
 
-export interface UserSettings {
-  _id: string
-  userId: string
-  defaultCurrency: string
-  favoriteCurrencies: string[]
-  locale: string  
-  theme: "light" | "dark" | "system"
-  dateFormat: string             
-  country: string
-  updatedAt: string
-}
-
-
-export interface UserProfileResponse {
-  user: User
-  settings: UserSettings
-}
-
-
 export interface AuthContextType {
   user: User | null
   signIn: (email: string, password: string) => Promise<void>
