@@ -27,7 +27,7 @@ import { ChevronDownIcon } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Separator } from "@/components/ui/separator";
-import type { Account, Category, Transaction } from "@/lib/types";
+import type { Category, Transaction } from "@/lib/types";
 import { localDateString, parseLocalDate } from "@/lib/date";
 
 type EditTransactionDialogProps = {
@@ -35,7 +35,6 @@ type EditTransactionDialogProps = {
   onClose: () => void;
   onSave: (id: string, data: any) => Promise<void>;
   transaction: Transaction | null;
-  accounts: Account[];
   categories: Category[];
 };
 

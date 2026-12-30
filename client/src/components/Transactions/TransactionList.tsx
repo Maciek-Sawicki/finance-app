@@ -17,7 +17,8 @@ import { TransactionsService } from "@/services/transactions";
 const PAGE_SIZE = 20;
 
 type TransactionListProps = {
-  accountId: string;
+  /** Only this account's transactions; all accounts when left out. */
+  accountId?: string;
   /** Bump to reload the list. */
   refreshSignal: number;
   /** Called after an edit, settle or delete; the parent reloads its balance and bumps refreshSignal. */
@@ -86,7 +87,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
   return (
     <Card className="min-w-0 p-5" aria-busy={loading}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Transactions</h2>
+        <h2 className="font-semibold">{accountId ? "Transactions" : "All accounts"}</h2>
         <Select
           value={categoryId}
           onValueChange={(value) => {
@@ -123,7 +124,7 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
               <TransactionRow
                 key={tx._id}
                 transaction={tx}
-                showAccount={false}
+                showAccount={!accountId}
                 actions={
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -166,7 +167,6 @@ export function TransactionList({ accountId, refreshSignal, onChanged }: Transac
         open={editOpen}
         onClose={() => setEditOpen(false)}
         transaction={editing}
-        accounts={[]}
         categories={categories}
         onSave={async (id, data) => {
           await TransactionsService.update(id, data);
